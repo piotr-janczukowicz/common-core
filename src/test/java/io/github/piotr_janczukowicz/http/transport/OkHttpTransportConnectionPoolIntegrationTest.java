@@ -58,7 +58,7 @@ class OkHttpTransportConnectionPoolIntegrationTest {
                 HttpTransportConfiguration.builder().maxIdleConnections(THREADS).build();
 
         final int connections;
-        try (HttpTransport transport = HttpTransports.okHttp(configuration)) {
+        try (HttpTransport transport = HttpTransports.create(configuration)) {
             connections = hammer(transport);
         }
 
@@ -71,14 +71,13 @@ class OkHttpTransportConnectionPoolIntegrationTest {
                 HttpTransportConfiguration.builder().maxIdleConnections(1).build();
 
         final int tightConnections;
-        try (HttpTransport transport = HttpTransports.okHttp(tight)) {
+        try (HttpTransport transport = HttpTransports.create(tight)) {
             tightConnections = hammer(transport);
         }
 
         assertThat(tightConnections).isGreaterThan(THREADS);
     }
 
-    // Holds every request until all callers of the same round are in flight, so each round needs THREADS connections.
     private void awaitOtherCallers() throws IOException {
         try {
             round.await(WAIT_SECONDS, TimeUnit.SECONDS);

@@ -1,4 +1,3 @@
-/** Shared Java utilities. */
 @NullMarked
 package io.github.piotr_janczukowicz.util;
 

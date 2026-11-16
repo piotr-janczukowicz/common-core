@@ -48,10 +48,8 @@ import java.util.stream.Stream;
  */
 public record Authentication(Type type, String value, String identity, String headerName) {
 
-    /** Scheme name of HTTP Basic authentication, RFC 7617. */
     public static final String BASIC = "Basic";
 
-    /** Scheme name of bearer token authentication, RFC 6750. */
     public static final String BEARER = "Bearer";
 
     private static final String VALUE_PARAMETER = "value";
@@ -61,13 +59,9 @@ public record Authentication(Type type, String value, String identity, String he
             .map(name -> name.toLowerCase(Locale.ROOT))
             .collect(Collectors.toUnmodifiableSet());
 
-    /** Authentication scheme. */
     public enum Type {
-        /** HTTP Basic authentication: Base64 of {@code user:password}. */
         BASIC(Authentication.BASIC),
-        /** Bearer token. */
         BEARER(Authentication.BEARER),
-        /** The raw value of a header of its own, with no scheme. */
         HEADER("");
 
         private final String scheme;

@@ -72,7 +72,6 @@ public final class MultipartFormData {
         return body;
     }
 
-    /** Collects the parts of a {@link MultipartFormData}. */
     public static final class Builder {
 
         private final List<Part> parts = new ArrayList<>();

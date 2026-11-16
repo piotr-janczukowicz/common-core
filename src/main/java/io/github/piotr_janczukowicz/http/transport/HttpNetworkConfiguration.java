@@ -91,7 +91,6 @@ public record HttpNetworkConfiguration(
         }
     }
 
-    /** Builds an {@link HttpNetworkConfiguration}. */
     public static final class Builder {
         private @Nullable HttpProxy proxy;
         private @Nullable HttpTls tls;

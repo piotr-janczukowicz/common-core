@@ -5,7 +5,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
 
-/** Reads the {@code Link rel="next"} targets of a paged API: resolving a relative one, and spotting a foreign one. */
 public final class PageLinks {
 
     private PageLinks() {

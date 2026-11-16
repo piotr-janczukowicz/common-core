@@ -275,7 +275,6 @@ public record HttpCall(
         return body instanceof HttpBody.FileBody ? "file" : body.length().orElse(0) + " bytes";
     }
 
-    /** Where the call is sent: a path relative to the API base URI, or an absolute URI. */
     public sealed interface Target permits Path, AbsoluteUri {}
 
     /**

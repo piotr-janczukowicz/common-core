@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-/** Builds the query of a page request from a base query and the settings of a walk. */
 public final class PageQueries {
 
     private PageQueries() {
@@ -52,7 +51,7 @@ public final class PageQueries {
             final Map<String, List<String>> baseQuery, final Map<String, String> parameters) {
         requireNonNull(parameters, "parameters");
 
-        final Map<String, List<String>> query = HttpUris.copyQueryValues(baseQuery);
+        final Map<String, List<String>> query = HttpUris.copyQuery(baseQuery);
         parameters.forEach((name, value) -> query.put(name, List.of(value)));
         return Collections.unmodifiableMap(query);
     }

@@ -233,7 +233,7 @@ final class RedirectExecutor {
             if (parsed.getHost() != null) {
                 return HttpUris.describeSafe(parsed);
             }
-            return HttpUris.rawPathOrEmpty(parsed);
+            return HttpUris.rawPath(parsed);
         } catch (final URISyntaxException unused) {
             // A malformed Location has no safe form to report; the failure then omits it.
             return null;
@@ -320,13 +320,11 @@ final class RedirectExecutor {
 
     private record Hop(HttpRequest request, boolean leftOrigin) {}
 
-    /** One kind of response (buffered or streamed) that {@link #follow} can walk through redirects. */
     private interface HopHandler<R> {
         R send(HttpRequest request) throws IOException;
 
         int statusCode(R response);
 
-        /** The redirect response in buffered form; releases a streamed response. */
         HttpResponse redirectView(R response) throws IOException;
     }
 

@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.http.transport;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtMost;
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireBetween;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNegative;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requirePositive;
@@ -48,19 +49,19 @@ import org.jspecify.annotations.Nullable;
  * concurrent requests: more requests than that can run at once, but connections beyond the limit are closed as soon as
  * they go idle and opened again for the next request, which costs a TCP and TLS handshake each time. Unless set
  * explicitly, the builder makes {@code maxIdleConnections} equal to {@code maxConcurrentRequests}, so that a steady
- * concurrency does not churn connections over HTTP/1.1; when concurrency is unlimited it uses
- * {@link #DEFAULT_MAX_IDLE_CONNECTIONS}. With HTTP/2 (for example {@code api.example.com}) all requests to a host share
- * one connection anyway.
+ * concurrency does not churn connections over HTTP/1.1. With HTTP/2 (for example {@code api.example.com}) all requests
+ * to a host share one connection anyway.
  *
- * <p><b>Concurrency.</b> {@code maxConcurrentRequests} (default 100) caps the requests in flight on one transport; a
- * further caller waits for a free slot, which keeps a burst of threads from overwhelming a server that limits
- * concurrent requests. The cap is applied by a {@link ConcurrencyLimitingHttpTransport} that the composing code puts
- * around the transport, not by the OkHttp transport itself; use {@link #UNLIMITED_REQUESTS} to switch it off. A client
- * that talks to a service with its own rate limits sets the limit to suit that service; a higher limit raises
- * throughput and the risk of tripping the service's rate limits. {@code maxSlotWait} (default 60 seconds, must be
- * positive and at most {@link Integer#MAX_VALUE} milliseconds) bounds how long a caller waits for a free slot; after it
- * the call fails with a {@link NonRetryableIOException}. A streaming response keeps its slot until it is closed, so a
- * call made from inside a stream handler can wait for its own slot; see {@link ConcurrencyLimitingHttpTransport}.
+ * <p><b>Concurrency.</b> {@code maxConcurrentRequests} (default 100, from {@value #MIN_CONCURRENT_REQUESTS} to
+ * {@value #MAX_CONCURRENT_REQUESTS}) caps the requests in flight on one transport; a further caller waits for a free
+ * slot, which keeps a burst of threads from overwhelming a server that limits concurrent requests. The cap is always
+ * applied, by a {@link ConcurrencyLimitingHttpTransport} that the composing code puts around the transport, not by the
+ * OkHttp transport itself; there is no switch to turn it off. A client that talks to a service with its own rate limits
+ * sets the limit to suit that service; a higher limit raises throughput and the risk of tripping the service's rate
+ * limits. {@code maxSlotWait} (default 60 seconds, must be positive and at most {@link Integer#MAX_VALUE} milliseconds)
+ * bounds how long a caller waits for a free slot; after it the call fails with a {@link NonRetryableIOException}. A
+ * streaming response keeps its slot until it is closed, so a call made from inside a stream handler can wait for its
+ * own slot; see {@link ConcurrencyLimitingHttpTransport}.
  *
  * @param connectTimeout time allowed to establish a connection
  * @param responseTimeout time until response headers arrive, and the body-read inactivity limit
@@ -71,8 +72,8 @@ import org.jspecify.annotations.Nullable;
  * @param maxIdleConnections most idle connections kept in the connection pool; see the pool notes above for the builder
  *     default
  * @param connectionKeepAlive how long an idle pooled connection is kept before it is closed
- * @param maxConcurrentRequests most requests in flight at once on one transport, or {@link #UNLIMITED_REQUESTS}; see
- *     the concurrency notes above
+ * @param maxConcurrentRequests most requests in flight at once on one transport, from 1 to 100; see the concurrency
+ *     notes above
  * @param maxSlotWait longest wait of a caller for a free request slot, above zero and at most {@link Integer#MAX_VALUE}
  *     milliseconds
  */
@@ -87,14 +88,11 @@ public record HttpTransportConfiguration(
         int maxConcurrentRequests,
         Duration maxSlotWait) {
 
-    /** {@code maxIdleConnections} used when none is set and concurrent requests are unlimited: 32. */
-    public static final int DEFAULT_MAX_IDLE_CONNECTIONS = 32;
-
-    /** Default {@code maxSlotWait}: 60 seconds. */
     public static final Duration DEFAULT_MAX_SLOT_WAIT = Duration.ofSeconds(60);
 
-    /** {@code maxConcurrentRequests} value meaning that concurrent requests are not limited. */
-    public static final int UNLIMITED_REQUESTS = Integer.MAX_VALUE;
+    public static final int MIN_CONCURRENT_REQUESTS = 1;
+
+    public static final int MAX_CONCURRENT_REQUESTS = 100;
 
     private static final Duration MAX_TIMEOUT = Duration.ofMillis(Integer.MAX_VALUE);
 
@@ -107,17 +105,8 @@ public record HttpTransportConfiguration(
         requireNonNull(network, "network");
         requirePositive(maxIdleConnections, "maxIdleConnections");
         requirePositive(connectionKeepAlive, "connectionKeepAlive");
-        requirePositive(maxConcurrentRequests, "maxConcurrentRequests");
+        requireConcurrentRequests(maxConcurrentRequests);
         requireSlotWait(maxSlotWait);
-    }
-
-    /**
-     * Whether {@code maxConcurrentRequests} is an actual limit.
-     *
-     * @return {@code false} for {@link #UNLIMITED_REQUESTS}
-     */
-    public boolean isConcurrencyLimited() {
-        return maxConcurrentRequests != UNLIMITED_REQUESTS;
     }
 
     /**
@@ -159,6 +148,11 @@ public record HttpTransportConfiguration(
         return maxSlotWait;
     }
 
+    private static void requireConcurrentRequests(final int maxConcurrentRequests) {
+        requireBetween(
+                maxConcurrentRequests, MIN_CONCURRENT_REQUESTS, MAX_CONCURRENT_REQUESTS, "maxConcurrentRequests");
+    }
+
     private static void requireTimeoutAtMostOkHttpLimit(final Duration timeout, final String name) {
         if (timeout.compareTo(MAX_TIMEOUT) > 0) {
             throw new IllegalArgumentException(
@@ -166,7 +160,6 @@ public record HttpTransportConfiguration(
         }
     }
 
-    /** Builds an {@link HttpTransportConfiguration}. Unset fields keep the {@link #defaults()} values. */
     public static final class Builder {
         private Duration connectTimeout = Duration.ofSeconds(10);
         private Duration responseTimeout = Duration.ofSeconds(30);
@@ -250,8 +243,7 @@ public record HttpTransportConfiguration(
 
         /**
          * Sets the most idle connections the connection pool keeps. Unless set, it equals
-         * {@code maxConcurrentRequests}, or {@link #DEFAULT_MAX_IDLE_CONNECTIONS} when that is
-         * {@link #UNLIMITED_REQUESTS}; a value set here always wins. The limit is on idle connections, not on
+         * {@code maxConcurrentRequests}; a value set here always wins. The limit is on idle connections, not on
          * concurrent requests; see {@link HttpTransportConfiguration}.
          *
          * @param maxIdleConnections idle connection limit, above 0
@@ -277,7 +269,7 @@ public record HttpTransportConfiguration(
          * Sets the most requests in flight at once on one transport (default 100). Unless {@code maxIdleConnections} is
          * set explicitly, the idle connection limit follows this value.
          *
-         * @param maxConcurrentRequests concurrency limit, above 0, or {@link #UNLIMITED_REQUESTS}
+         * @param maxConcurrentRequests concurrency limit, from 1 to 100
          * @return this builder
          */
         public Builder maxConcurrentRequests(final int maxConcurrentRequests) {
@@ -304,26 +296,21 @@ public record HttpTransportConfiguration(
          * @throws IllegalArgumentException if a connect or response timeout is not positive, {@code callTimeout} is
          *     negative, a timeout exceeds {@link Integer#MAX_VALUE} milliseconds, {@code maxResponseBytes} is below 1
          *     or above {@code Integer.MAX_VALUE - 8}, or {@code maxIdleConnections}, {@code connectionKeepAlive} or
-         *     {@code maxConcurrentRequests} or {@code maxSlotWait} is not positive, or {@code maxSlotWait} exceeds
-         *     {@link Integer#MAX_VALUE} milliseconds
+         *     {@code maxSlotWait} is not positive, {@code maxConcurrentRequests} is outside 1 to 100, or
+         *     {@code maxSlotWait} exceeds {@link Integer#MAX_VALUE} milliseconds
          */
         public HttpTransportConfiguration build() {
+            requireConcurrentRequests(maxConcurrentRequests);
             return new HttpTransportConfiguration(
                     connectTimeout,
                     responseTimeout,
                     maxResponseBytes,
                     callTimeout,
                     network,
-                    maxIdleConnections != null ? maxIdleConnections : defaultMaxIdleConnections(),
+                    maxIdleConnections != null ? maxIdleConnections : maxConcurrentRequests,
                     connectionKeepAlive,
                     maxConcurrentRequests,
                     maxSlotWait);
-        }
-
-        private int defaultMaxIdleConnections() {
-            return maxConcurrentRequests < 1 || maxConcurrentRequests == UNLIMITED_REQUESTS
-                    ? DEFAULT_MAX_IDLE_CONNECTIONS
-                    : maxConcurrentRequests;
         }
     }
 }

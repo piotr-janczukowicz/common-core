@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.pagination;
 
 import java.io.Serial;
 
-/** A configured {@code maxPages} was reached while the server still offered another page. */
 public final class PaginationLimitExceededException extends PaginationException {
 
     @Serial

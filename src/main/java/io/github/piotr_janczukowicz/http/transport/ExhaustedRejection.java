@@ -17,7 +17,6 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Builds the rejection that a rate-limit gate replays for an exhausted quota. */
 final class ExhaustedRejection {
 
     // Lower-cased, because isReplayable compares the lower-cased name. Every Content-* header describes the body.
@@ -43,7 +42,7 @@ final class ExhaustedRejection {
                 wire.put(name, List.of(value));
             }
         });
-        return new HttpResponse(HttpStatus.TOO_MANY_REQUESTS.code(), HttpHeaders.fromWire(wire), HttpBody.absent());
+        return new HttpResponse(HttpStatus.TOO_MANY_REQUESTS.code(), HttpHeaders.ofLists(wire), HttpBody.absent());
     }
 
     private static boolean isReplayable(final String name) {

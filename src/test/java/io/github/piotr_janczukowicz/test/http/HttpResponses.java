@@ -18,19 +18,13 @@ public final class HttpResponses {
 
     public static HttpResponse of(
             final int statusCode, final Map<String, List<String>> headers, final @Nullable HttpBody body) {
-        return new HttpResponse(statusCode, HttpHeaders.fromWire(headers), body);
+        return new HttpResponse(statusCode, HttpHeaders.ofLists(headers), body);
     }
 
     public static HttpResponse ok(final String body) {
         return response(200, body);
     }
 
-    /**
-     * Builds a response from name/value header pairs. A repeated name appends to the values of that header, and a
-     * {@code null} body means no body.
-     *
-     * @throws IllegalArgumentException if {@code namesAndValues} has an odd length
-     */
     public static HttpResponse response(
             final int statusCode, final @Nullable String body, final String... namesAndValues) {
         requireNonNull(namesAndValues, "namesAndValues");

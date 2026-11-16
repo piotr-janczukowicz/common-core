@@ -10,22 +10,17 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Accepts or rejects absolute URIs against the API base origin and path prefix. */
 public class HttpOriginGuard {
 
     private static final Logger LOG = LoggerFactory.getLogger(HttpOriginGuard.class);
     private static final String HTTPS = "https";
 
-    /** Scheme of the base URI: {@code http} or {@code https}. */
     protected final String scheme;
 
-    /** Host of the base URI, in lower case or as written, without brackets for an IPv6 address. */
     protected final String host;
 
-    /** Effective port of the base URI: the explicit port, or the default of its scheme. */
     protected final int port;
 
-    /** Raw path of the base URI with a trailing {@code /}; an accepted URI must lie under it. */
     protected final String basePath;
 
     /**
@@ -129,7 +124,7 @@ public class HttpOriginGuard {
      * @return {@code true} if a dot segment is present
      */
     protected static boolean hasDotSegments(final URI uri) {
-        for (final String segment : HttpUris.rawPathOrEmpty(uri).split("/", -1)) {
+        for (final String segment : HttpUris.rawPath(uri).split("/", -1)) {
             final String decoded = segment.replace("%2e", ".").replace("%2E", ".");
             if (".".equals(decoded) || "..".equals(decoded)) {
                 return true;

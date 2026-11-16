@@ -12,7 +12,6 @@ import okhttp3.CertificatePinner;
 import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
 
-/** Applies an {@link HttpNetworkConfiguration} (proxy, TLS, pins, DNS) to an OkHttp client builder. */
 final class OkHttpNetworks {
 
     private OkHttpNetworks() {
