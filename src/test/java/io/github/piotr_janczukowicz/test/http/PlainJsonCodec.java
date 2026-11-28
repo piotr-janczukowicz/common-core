@@ -8,10 +8,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * A neutral {@link JsonCodec} for tests of the generic HTTP layer: plain Jackson, unknown properties ignored, and no
- * service-specific conventions such as snake_case names.
- */
 public final class PlainJsonCodec {
 
     private static final JsonMapper MAPPER = JsonMapper.builder()
@@ -22,11 +18,6 @@ public final class PlainJsonCodec {
         throw new UnsupportedOperationException("Utility class");
     }
 
-    /**
-     * Codec with plain Jackson defaults.
-     *
-     * @return the codec
-     */
     public static JsonCodec create() {
         return new Codec();
     }
@@ -52,7 +43,6 @@ public final class PlainJsonCodec {
             }
         }
 
-        // The JSON literal null has no value to return, as the codec contract says.
         private static <T> T requireValue(final T value, final String name) {
             if (value == null) {
                 throw new IllegalStateException("JSON null has no value to decode as " + name);

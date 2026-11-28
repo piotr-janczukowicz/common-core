@@ -33,7 +33,6 @@ class HttpTransportConfigurationTest {
             softly.assertThat(config.connectionKeepAlive()).isEqualTo(Duration.ofMinutes(5));
             softly.assertThat(config.maxConcurrentRequests()).isEqualTo(100);
             softly.assertThat(config.maxSlotWait()).isEqualTo(Duration.ofSeconds(60));
-            softly.assertThat(config.isConcurrencyLimited()).isTrue();
             softly.assertThat(config.toString())
                     .contains(
                             "maxIdleConnections=100",
@@ -116,15 +115,6 @@ class HttpTransportConfigurationTest {
     }
 
     @Test
-    void build_shouldReportUnlimited_whenMaxConcurrentRequestsUnlimited() {
-        final HttpTransportConfiguration config = HttpTransportConfiguration.builder()
-                .maxConcurrentRequests(HttpTransportConfiguration.UNLIMITED_REQUESTS)
-                .build();
-
-        assertThat(config.isConcurrencyLimited()).isFalse();
-    }
-
-    @Test
     void build_shouldFollowConcurrencyLimit_whenMaxIdleConnectionsNotSet() {
         final HttpTransportConfiguration config =
                 HttpTransportConfiguration.builder().maxConcurrentRequests(20).build();
@@ -140,15 +130,6 @@ class HttpTransportConfigurationTest {
                 .build();
 
         assertThat(config.maxIdleConnections()).isEqualTo(5);
-    }
-
-    @Test
-    void build_shouldUseDefaultMaxIdleConnections_whenConcurrencyUnlimited() {
-        final HttpTransportConfiguration config = HttpTransportConfiguration.builder()
-                .maxConcurrentRequests(HttpTransportConfiguration.UNLIMITED_REQUESTS)
-                .build();
-
-        assertThat(config.maxIdleConnections()).isEqualTo(HttpTransportConfiguration.DEFAULT_MAX_IDLE_CONNECTIONS);
     }
 
     @ParameterizedTest
@@ -174,12 +155,41 @@ class HttpTransportConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void build_shouldThrow_whenMaxConcurrentRequestsNotPositive(final int value) {
+    @ValueSource(ints = {0, -1, 101, Integer.MAX_VALUE})
+    void build_shouldThrow_whenMaxConcurrentRequestsOutsideOneToOneHundred(final int value) {
         final HttpTransportConfiguration.Builder builder =
                 HttpTransportConfiguration.builder().maxConcurrentRequests(value);
 
         final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxConcurrentRequests");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 100})
+    void build_shouldAccept_whenMaxConcurrentRequestsIsAtABound(final int value) {
+        final HttpTransportConfiguration config = HttpTransportConfiguration.builder()
+                .maxConcurrentRequests(value)
+                .build();
+
+        assertThat(config.maxConcurrentRequests()).isEqualTo(value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 101})
+    void constructor_shouldThrow_whenMaxConcurrentRequestsOutsideOneToOneHundred(final int value) {
+        final HttpTransportConfiguration valid = HttpTransportConfiguration.defaults();
+
+        final Throwable thrown = catchThrowable(() -> new HttpTransportConfiguration(
+                valid.connectTimeout(),
+                valid.responseTimeout(),
+                valid.maxResponseBytes(),
+                valid.callTimeout(),
+                valid.network(),
+                valid.maxIdleConnections(),
+                valid.connectionKeepAlive(),
+                value,
+                valid.maxSlotWait()));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxConcurrentRequests");
     }

@@ -5,7 +5,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** Bearer token from a supplier, read on each request; {@code toString} does not include secrets. */
 final class BearerSupplierAuthenticationProvider implements AuthenticationProvider {
 
     private final Supplier<String> tokens;

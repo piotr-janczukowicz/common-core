@@ -90,7 +90,6 @@ final class RetryEvents {
                 .log();
     }
 
-    /** Milliseconds of {@code duration}, capped at {@link Long#MAX_VALUE} for a server-supplied wait that overflows. */
     private static long millis(final Duration duration) {
         try {
             return duration.toMillis();

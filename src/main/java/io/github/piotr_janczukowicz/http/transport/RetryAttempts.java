@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
-/** Mutable per-call retry counters, one per kind of failure; confined to the thread running one call. */
 final class RetryAttempts {
 
     private int ioAttempt;
@@ -14,7 +13,6 @@ final class RetryAttempts {
     private @Nullable Instant waitedUntil;
     private int rateLimitWaits;
 
-    /** Starts a call whose every kind of attempt is the first one. */
     RetryAttempts() {
         ioAttempt = 1;
         rateLimitAttempt = 1;

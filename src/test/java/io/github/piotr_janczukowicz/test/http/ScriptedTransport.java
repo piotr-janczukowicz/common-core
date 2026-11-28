@@ -24,12 +24,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
-/**
- * A scripted {@link HttpTransport} for tests. It answers {@code execute} and {@code stream} calls from a queue or a
- * function, records every request with its start time, and can delay or gate calls.
- *
- * <p>All state is thread-safe, and the configuration methods may be called while calls are running.
- */
 public final class ScriptedTransport {
 
     private static final long GATE_TIMEOUT_SECONDS = 10;
@@ -62,7 +56,6 @@ public final class ScriptedTransport {
                 });
     }
 
-    /** Answers with the given replies in order and, once they run out, with the default reply. */
     public static ScriptedTransport replying(final HttpResponse... replies) {
         requireNonNull(replies, "replies");
         final Queue<HttpResponse> queue = new ConcurrentLinkedQueue<>(List.of(replies));
@@ -88,13 +81,11 @@ public final class ScriptedTransport {
         return this;
     }
 
-    /** Reads {@link #startedAt()} from the given clock instead of the system clock. */
     public ScriptedTransport withClock(final Clock clock) {
         this.clock = requireNonNull(clock, "clock");
         return this;
     }
 
-    /** Makes the calls numbered {@code callNumber} (one-based) and above wait for the gate, for at most ten seconds. */
     public ScriptedTransport gatedFromCall(final int callNumber, final CountDownLatch gate) {
         requireAtLeast(callNumber, 1, "callNumber");
         this.gate = requireNonNull(gate, "gate");
@@ -112,7 +103,6 @@ public final class ScriptedTransport {
         }
     }
 
-    /** Returns the request of the call with the given zero-based index. */
     public HttpRequest request(final int index) {
         synchronized (lock) {
             if (index < 0 || index >= requests.size()) {
@@ -135,7 +125,6 @@ public final class ScriptedTransport {
         }
     }
 
-    /** Returns the start time of every call as read from the configured clock. */
     public List<Instant> startedAt() {
         synchronized (lock) {
             return List.copyOf(startedAt);
@@ -146,7 +135,6 @@ public final class ScriptedTransport {
         return closed;
     }
 
-    /** Waits until the call with the given one-based number has started, and returns false on timeout. */
     public boolean awaitCall(final int callNumber, final Duration timeout) throws InterruptedException {
         requireAtLeast(callNumber, 1, "callNumber");
         final long deadline =

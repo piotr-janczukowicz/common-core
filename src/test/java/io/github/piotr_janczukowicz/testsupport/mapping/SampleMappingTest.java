@@ -115,6 +115,57 @@ class SampleMappingTest extends AbstractMappingTest {
     }
 
     @Test
+    void decodeText_shouldReadTheValue_whenTheTextIsValid() {
+        final Sample sample = decodeText("{\"name\":\"octocat\",\"count\":3}", Sample.class);
+
+        assertThat(sample).isEqualTo(new Sample("octocat", 3));
+    }
+
+    @Test
+    void decodeText_shouldRefuseNull_whenTheTextIsNull() {
+        final Throwable thrown = catchThrowable(() -> decodeText(null, Sample.class));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("json");
+    }
+
+    @Test
+    void assertDecodes_shouldPass_whenTheResourceDecodesToTheValue() {
+        assertDecodes("sample.json", Sample.class, new Sample("octocat", 3));
+    }
+
+    @Test
+    void assertDecodes_shouldFail_whenTheValueDiffers() {
+        final Throwable thrown =
+                catchThrowable(() -> assertDecodes("sample.json", Sample.class, new Sample("other", 3)));
+
+        assertThat(thrown).isInstanceOf(AssertionError.class).hasMessageContaining("sample.json");
+    }
+
+    @Test
+    void assertEncodes_shouldPass_whenTheValueEncodesToTheResource() {
+        assertEncodes(new Sample("octocat", 3), "sample.json");
+    }
+
+    @Test
+    void assertEncodes_shouldFail_whenTheValueDiffers() {
+        final Throwable thrown = catchThrowable(() -> assertEncodes(new Sample("other", 3), "sample.json"));
+
+        assertThat(thrown).isInstanceOf(AssertionError.class).hasMessageContaining("sample.json");
+    }
+
+    @Test
+    void assertRoundTrips_shouldPass_whenTheResourceSurvivesTheRoundTrip() {
+        assertRoundTrips("sample.json", Sample.class);
+    }
+
+    @Test
+    void assertRoundTrips_shouldFail_whenTheEncodingDiffersFromTheResource() {
+        final Throwable thrown = catchThrowable(() -> assertRoundTrips("sample-count-text.json", Sample.class));
+
+        assertThat(thrown).isInstanceOf(AssertionError.class).hasMessageContaining("sample-count-text.json");
+    }
+
+    @Test
     void mappingTest_shouldCarryTheUnitTag_whenASubclassIsTested() {
         final Tag tag = MappingTest.class.getAnnotation(Tag.class);
 

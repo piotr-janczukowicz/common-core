@@ -20,7 +20,6 @@ import okio.Okio;
 import okio.Source;
 import org.jspecify.annotations.Nullable;
 
-/** Adapts an {@link HttpBody} to an OkHttp {@link RequestBody}. */
 final class OkHttpRequestBodies {
 
     private OkHttpRequestBodies() {
@@ -102,7 +101,6 @@ final class OkHttpRequestBodies {
         InputStream open() throws IOException;
     }
 
-    /** Request body written from a stream opened for each write; a failing source is not a network failure. */
     private static final class BodyRequestBody extends RequestBody {
 
         private final BodyOpener opener;
@@ -174,7 +172,6 @@ final class OkHttpRequestBodies {
         }
     }
 
-    /** Marks a body as sendable once, so OkHttp does not resend it after a failure that may have reached the server. */
     private static final class OneShotBody extends RequestBody {
 
         private final RequestBody delegate;

@@ -11,11 +11,6 @@ final class UtilityClassAssertions {
         throw new UnsupportedOperationException("Test helper");
     }
 
-    /**
-     * Asserts that the private no-arg constructor of {@code utilityClass} rejects instantiation.
-     *
-     * <p>Reflection is the only way to reach a private constructor, so the accessibility override is intentional.
-     */
     static void assertNotInstantiable(final Class<?> utilityClass) throws ReflectiveOperationException {
         final Constructor<?> constructor = utilityClass.getDeclaredConstructor();
         constructor.setAccessible(true);

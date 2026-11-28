@@ -220,7 +220,7 @@ final class RateLimitGate {
         final Map<String, List<String>> wire = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         source.asMap().forEach((name, value) -> wire.put(name, List.of(value)));
         added.forEach((name, value) -> wire.put(name, List.of(value)));
-        return HttpHeaders.fromWire(wire);
+        return HttpHeaders.ofLists(wire);
     }
 
     private static HttpResponse truncated(final HttpResponse response) {
@@ -252,7 +252,6 @@ final class RateLimitGate {
         return url.scheme() + "://" + url.host() + ":" + url.port() + "#" + request.credentialKey();
     }
 
-    /** Where a limit is kept: {@code owner} is origin plus credential, a {@code null} bucket means all. */
     private record Key(String owner, @Nullable String bucket) {}
 
     /**

@@ -14,7 +14,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HttpErrorBodies {
 
-    /** Most characters of a response body that an exception keeps as its raw body. */
     public static final int MAX_RAW_BODY_CHARS = 65_536;
 
     /**

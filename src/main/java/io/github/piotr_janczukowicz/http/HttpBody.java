@@ -129,7 +129,6 @@ public sealed interface HttpBody permits HttpBody.Absent, HttpBody.Bytes, HttpBo
         return requireNonNull(absent, "absent").get();
     }
 
-    /** No entity. */
     record Absent() implements HttpBody {
 
         @Override
@@ -195,7 +194,6 @@ public sealed interface HttpBody permits HttpBody.Absent, HttpBody.Bytes, HttpBo
             return Arrays.hashCode(bytes);
         }
 
-        /** Length only: bodies may carry secrets and are often large, so contents are never printed. */
         @Override
         public String toString() {
             return "Bytes[length=" + bytes.length + "]";

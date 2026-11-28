@@ -12,12 +12,6 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * A JDK {@link HttpServer} bound to the loopback address on a free port, serving one handler at one path.
- *
- * <p>With {@link #start(String, HttpHandler)} the server owns a cached daemon thread pool and shuts it down on
- * {@link #close()}. With {@link #start(String, HttpHandler, Executor)} the caller keeps ownership of the executor.
- */
 public final class LoopbackHttpServer implements AutoCloseable {
 
     private final HttpServer server;

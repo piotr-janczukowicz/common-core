@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.http;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireBetween;
 
-/** Commonly used HTTP statuses. Unknown codes stay as {@code int} on {@link HttpResponse}. */
 public enum HttpStatus {
     OK(200),
     CREATED(201),

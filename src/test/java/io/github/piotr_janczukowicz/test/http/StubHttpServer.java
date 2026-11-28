@@ -126,7 +126,6 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
                 requested.countDown();
             }
         };
-        // WireMock cannot remove a listener; this one only counts a latch down, so it stays harmless afterwards.
         server.addMockServiceRequestListener(listener);
         if (server.countRequestsMatching(requestPattern).getCount() == 0
                 && !requested.await(timeout.toNanos(), TimeUnit.NANOSECONDS)) {

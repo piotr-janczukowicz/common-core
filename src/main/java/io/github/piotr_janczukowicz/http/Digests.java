@@ -10,7 +10,6 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 
-/** Keyed digests of text, for keys and identities that must never hold the text itself. */
 public final class Digests {
 
     private static final String MAC_ALGORITHM = "HmacSHA256";

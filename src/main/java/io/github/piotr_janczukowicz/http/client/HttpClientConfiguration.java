@@ -57,7 +57,6 @@ public record HttpClientConfiguration(URI baseUri, HttpHeaders defaultHeaders) {
         return ParsedUrl.of(baseUri);
     }
 
-    /** Builds an {@link HttpClientConfiguration}. */
     public static final class Builder {
         private final URI baseUri;
         private HttpHeaders defaultHeaders = HttpHeaders.empty();

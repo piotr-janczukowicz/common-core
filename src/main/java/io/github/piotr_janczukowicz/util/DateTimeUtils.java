@@ -23,10 +23,8 @@ public final class DateTimeUtils {
 
     private static final String INSTANT = "instant";
 
-    /** Epoch second of {@code 0000-01-01T00:00:00Z}, the earliest instant RFC 1123 text can print. */
     private static final long MIN_SECOND = -62_167_219_200L;
 
-    /** Epoch second of {@code 9999-12-31T23:59:59Z}, the latest instant RFC 1123 text can print. */
     private static final long MAX_SECOND = 253_402_300_799L;
 
     private DateTimeUtils() {

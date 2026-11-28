@@ -12,7 +12,6 @@ import java.net.URI;
  */
 public abstract class HttpResourceApi {
 
-    /** For subclasses. */
     protected HttpResourceApi() {
         // Nothing to initialise: calls are created per request.
     }

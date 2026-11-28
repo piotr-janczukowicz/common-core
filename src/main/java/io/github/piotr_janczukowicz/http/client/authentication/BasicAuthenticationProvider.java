@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.http.client.authentication;
 
 import java.util.Optional;
 
-/** Basic authentication with a fixed user and password; {@code toString} shows the user only. */
 final class BasicAuthenticationProvider implements AuthenticationProvider {
 
     private final String user;

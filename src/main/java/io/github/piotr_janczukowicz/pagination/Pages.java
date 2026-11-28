@@ -88,7 +88,6 @@ public final class Pages {
         return failure.getCause();
     }
 
-    /** I/O failure of the page walk itself; one thrown by a consumer is not this type and is left alone. */
     private static final class WalkFailure extends UncheckedIOException {
 
         @Serial

@@ -55,7 +55,6 @@ public sealed interface HttpTransport extends AutoCloseable
      */
     HttpStreamResponse stream(HttpRequest request) throws IOException;
 
-    /** Releases resources this transport owns. */
     @Override
     void close();
 }

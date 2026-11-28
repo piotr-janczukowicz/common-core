@@ -12,7 +12,6 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
  */
 public final class RateLimitGateHeaders {
 
-    /** Value of {@link HttpHeaderNames#X_CLIENT_RATE_LIMIT_GATE}. */
     public static final String BLOCKED = "blocked";
 
     private RateLimitGateHeaders() {

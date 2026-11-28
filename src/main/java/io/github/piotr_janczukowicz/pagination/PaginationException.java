@@ -12,7 +12,6 @@ public class PaginationException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** @param message what made the walk impossible to continue */
     public PaginationException(final String message) {
         super(message);
     }

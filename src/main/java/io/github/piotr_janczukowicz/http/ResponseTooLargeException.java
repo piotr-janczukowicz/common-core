@@ -3,7 +3,6 @@ package io.github.piotr_janczukowicz.http;
 import java.io.IOException;
 import java.io.Serial;
 
-/** The response body exceeded {@code HttpTransportConfiguration.maxResponseBytes()}. Not retried. */
 public final class ResponseTooLargeException extends IOException {
 
     @Serial

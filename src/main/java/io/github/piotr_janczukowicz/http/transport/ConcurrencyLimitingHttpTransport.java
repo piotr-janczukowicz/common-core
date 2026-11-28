@@ -127,7 +127,6 @@ public final class ConcurrencyLimitingHttpTransport implements HttpTransport {
         }
     }
 
-    /** Closes the delegate. */
     @Override
     public void close() {
         delegate.close();

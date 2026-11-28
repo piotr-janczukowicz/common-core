@@ -7,7 +7,6 @@ import io.github.piotr_janczukowicz.http.HttpResponse;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;
 
-/** Maps an unsuccessful HTTP response to an unchecked exception. */
 @FunctionalInterface
 public interface HttpErrorMapper {
 

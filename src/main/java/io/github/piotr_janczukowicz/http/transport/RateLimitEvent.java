@@ -40,19 +40,12 @@ public record RateLimitEvent(
         requireAtLeast(attempt, 0, "attempt");
     }
 
-    /** What the retry layer did about a rate limit. */
     public enum Type {
-        /** A rate-limited response is waited out and the request is sent again. */
         WAIT,
-        /** A request waits, before it is sent, for a limit that an earlier response set. */
         GATE_WAIT,
-        /** The response is returned because the wait it asks for is longer than {@code maxRateLimitWait}. */
         GIVE_UP_WAIT_TOO_LONG,
-        /** The response is returned because the attempts for rate limits are used up. */
         GIVE_UP_ATTEMPTS_EXHAUSTED,
-        /** The response is returned because the wait would end after the total deadline. */
         GIVE_UP_DEADLINE,
-        /** The request is not sent because a limit that an earlier response set is still in force. */
         GATE_FAIL_FAST
     }
 }

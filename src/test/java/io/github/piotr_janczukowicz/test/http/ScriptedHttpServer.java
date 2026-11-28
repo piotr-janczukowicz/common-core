@@ -57,16 +57,6 @@ public final class ScriptedHttpServer implements AutoCloseable {
         return calls.get();
     }
 
-    /**
-     * Waits until the server has seen at least {@code expected} clients close their connection. The client may return
-     * before the server thread has counted the disconnect, so a test that asserts {@link #disconnects()} waits here
-     * first.
-     *
-     * @param expected the number of disconnects to wait for
-     * @param timeout the longest time to wait
-     * @return {@code true} if at least {@code expected} disconnects were seen in time
-     * @throws InterruptedException if the thread is interrupted while it waits
-     */
     public boolean awaitDisconnects(final int expected, final Duration timeout) throws InterruptedException {
         if (!disconnectSignal.tryAcquire(expected, timeout.toNanos(), TimeUnit.NANOSECONDS)) {
             return false;
@@ -79,11 +69,6 @@ public final class ScriptedHttpServer implements AutoCloseable {
         return disconnects.get();
     }
 
-    /**
-     * Stops the server, then rethrows the first failure of a script, such as an {@link AssertionError}, so that it
-     * fails the test instead of being lost on the server thread. An {@link IOException} is not a failure: the client
-     * may close a scripted stream on purpose.
-     */
     @Override
     public void close() {
         server.close();

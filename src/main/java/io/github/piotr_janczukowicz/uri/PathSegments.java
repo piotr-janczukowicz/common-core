@@ -69,7 +69,6 @@ final class PathSegments {
         return "path value for {" + name + "}";
     }
 
-    /** Appends {@code segment} as is when it only has unreserved characters, otherwise percent-encoded. */
     private static void appendEncoded(final StringBuilder path, final String segment) {
         if (isUnreserved(segment)) {
             path.append(segment);
@@ -78,7 +77,6 @@ final class PathSegments {
         }
     }
 
-    /** RFC 3986 unreserved characters: {@code A-Z a-z 0-9 - . _ ~}, which {@link #encode} leaves alone. */
     private static boolean isUnreserved(final String segment) {
         for (int i = 0; i < segment.length(); i++) {
             final char c = segment.charAt(i);

@@ -49,7 +49,6 @@ import org.slf4j.LoggerFactory;
  */
 public final class MutationPacingHttpTransport implements HttpTransport {
 
-    /** Methods paced by default: POST, PATCH, PUT and DELETE. */
     public static final Set<HttpMethod> DEFAULT_MUTATION_METHODS =
             Set.of(HttpMethod.POST, HttpMethod.PATCH, HttpMethod.PUT, HttpMethod.DELETE);
 
@@ -90,7 +89,6 @@ public final class MutationPacingHttpTransport implements HttpTransport {
 
     /**
      * Paces {@code methods} on {@code delegate}, reading time from {@code clock} and pausing with {@code sleeper}.
-     * Package-private so that tests can run without real waits.
      *
      * @param delegate transport that sends the requests; closed when this one is closed
      * @param minInterval least time between the starts of two paced requests, above zero
@@ -159,7 +157,6 @@ public final class MutationPacingHttpTransport implements HttpTransport {
         return delegate.stream(request);
     }
 
-    /** Makes callers that have not started fail, and closes the delegate. */
     @Override
     public void close() {
         isClosed.set(true);
@@ -218,7 +215,6 @@ public final class MutationPacingHttpTransport implements HttpTransport {
         return untilAllowed.compareTo(minInterval) > 0 ? minInterval : untilAllowed;
     }
 
-    /** Pause used to wait for the next start. */
     @FunctionalInterface
     interface Sleeper {
         /**
