@@ -357,13 +357,13 @@ final class RetryPolicy {
         final Duration retryAfter = positive(signal.retryAfter());
         final Instant resetAt = signal.resetAt();
         final Duration untilReset = resetAt == null ? null : untilReset(resetAt, response);
-        if (retryAfter == null && untilReset == null) {
-            return unnamedWait.apply(signal.bucket());
+        if (untilReset == null) {
+            return retryAfter == null ? unnamedWait.apply(signal.bucket()) : retryAfter;
         }
         if (retryAfter == null) {
             return untilReset;
         }
-        return untilReset != null && untilReset.compareTo(retryAfter) > 0 ? untilReset : retryAfter;
+        return untilReset.compareTo(retryAfter) > 0 ? untilReset : retryAfter;
     }
 
     private static @Nullable Duration positive(final @Nullable Duration delay) {

@@ -35,7 +35,7 @@ public final class PageQueries {
         if (explicitPerPage == null) {
             return Math.min(configuration.perPage(), maxPerPage);
         }
-        return requireAtMost(explicitPerPage, maxPerPage, "perPage");
+        return requireAtMost(explicitPerPage.intValue(), maxPerPage, "perPage");
     }
 
     /**

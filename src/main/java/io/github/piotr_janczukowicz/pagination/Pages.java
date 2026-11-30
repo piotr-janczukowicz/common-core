@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.Serial;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Spliterator;
 import java.util.function.Consumer;
@@ -85,7 +86,7 @@ public final class Pages {
     }
 
     static IOException checked(final UncheckedIOException failure) {
-        return failure.getCause();
+        return Objects.requireNonNull(failure.getCause());
     }
 
     private static final class WalkFailure extends UncheckedIOException {
