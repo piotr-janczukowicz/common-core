@@ -1,0 +1,157 @@
+package io.github.piotr_janczukowicz.graphql.internal;
+
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
+import java.math.BigInteger;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.function.Function;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * A GraphQL leaf type the generated selectors read: the placeholder the recording pass returns and how the mapping pass
+ * reads a value from the response. The constants here are the readers every schema can use; a project's own scalar
+ * readers are built with {@link #of(String, Object, Function)}.
+ *
+ * @param <T> Java type of the leaf
+ */
+public final class LeafType<T> {
+
+    public static final LeafType<String> STRING = new LeafType<>("String", "", JsonNode::asString);
+
+    public static final LeafType<Integer> INT = new LeafType<>("Integer", 0, LeafType::readInt);
+
+    public static final LeafType<Boolean> BOOLEAN = new LeafType<>("Boolean", false, LeafType::readBoolean);
+
+    public static final LeafType<Double> FLOAT = new LeafType<>("Double", 0.0, LeafType::readDouble);
+
+    public static final LeafType<Instant> INSTANT =
+            new LeafType<>("Instant", Instant.EPOCH, node -> Instant.parse(node.asString()));
+
+    public static final LeafType<LocalDate> LOCAL_DATE =
+            new LeafType<>("LocalDate", LocalDate.EPOCH, node -> LocalDate.parse(node.asString()));
+
+    public static final LeafType<BigInteger> BIG_INTEGER =
+            new LeafType<>("BigInteger", BigInteger.ZERO, node -> new BigInteger(node.asString()));
+
+    public static final LeafType<OffsetDateTime> OFFSET_DATE_TIME = new LeafType<>(
+            "OffsetDateTime", Instant.EPOCH.atOffset(ZoneOffset.UTC), node -> OffsetDateTime.parse(node.asString()));
+
+    public static final LeafType<Object> PLAIN_JSON = new LeafType<>("JSON", "", LeafType::readJson);
+
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+    private final String label;
+    private final T placeholder;
+    private final Function<JsonNode, T> reader;
+
+    private LeafType(final String label, final T placeholder, final Function<JsonNode, T> reader) {
+        this.label = label;
+        this.placeholder = placeholder;
+        this.reader = reader;
+    }
+
+    /**
+     * Creates the reader of a project's own scalar.
+     *
+     * @param label the name of the type in the message of a value that cannot be read
+     * @param placeholder the value the recording pass returns
+     * @param reader reads a value from its JSON; throws {@link IllegalArgumentException} for a value it refuses
+     * @param <T> Java type of the scalar
+     * @return the scalar type
+     */
+    public static <T> LeafType<T> of(final String label, final T placeholder, final Function<JsonNode, T> reader) {
+        return new LeafType<>(
+                requireNonNull(label, "label"),
+                requireNonNull(placeholder, "placeholder"),
+                requireNonNull(reader, "reader"));
+    }
+
+    /**
+     * Creates the reader of an enum, which reads a value by its wire name.
+     *
+     * @param of gives the constant of a wire name; throws {@link IllegalArgumentException} for a name it refuses
+     * @param placeholder the value the recording pass returns; its class names the type in the message of a value that
+     *     cannot be read
+     * @param <E> the enum type
+     * @return the enum type
+     */
+    public static <E extends Enum<E>> LeafType<E> ofEnum(final Function<String, E> of, final E placeholder) {
+        return new LeafType<>(
+                placeholder.getDeclaringClass().getSimpleName(), placeholder, node -> of.apply(node.asString()));
+    }
+
+    /**
+     * The reader of a list of values, each read by {@code item}: the item type of a list of lists.
+     *
+     * @param item reads one element
+     * @param <T> Java type of an element
+     * @return the scalar type of the list, whose placeholder is the empty list
+     */
+    public static <T> LeafType<List<T>> listOf(final LeafType<T> item) {
+        return new LeafType<>("List<" + item.label + ">", List.of(), node -> readList(node, item));
+    }
+
+    /**
+     * Returns the value the recording pass gives back for a field of this type.
+     *
+     * @return the placeholder
+     */
+    public T placeholder() {
+        return placeholder;
+    }
+
+    /**
+     * Reads a value from its JSON in the response.
+     *
+     * @param node the JSON value, not JSON {@code null}
+     * @return the value
+     * @throws IllegalArgumentException when the value cannot be read as this type
+     */
+    public T read(final JsonNode node) {
+        try {
+            return reader.apply(node);
+        } catch (final DateTimeException | IllegalArgumentException | JacksonException failure) {
+            final String text = node.isValueNode() ? node.asString() : node.toString();
+            throw new IllegalArgumentException("invalid " + label + " value: " + text, failure);
+        }
+    }
+
+    private static int readInt(final JsonNode node) {
+        if (!node.isIntegralNumber() || !node.canConvertToInt()) {
+            throw new IllegalArgumentException("not an Int");
+        }
+        return node.asInt();
+    }
+
+    private static boolean readBoolean(final JsonNode node) {
+        if (!node.isBoolean()) {
+            throw new IllegalArgumentException("not a Boolean");
+        }
+        return node.asBoolean();
+    }
+
+    private static double readDouble(final JsonNode node) {
+        if (!node.isNumber()) {
+            throw new IllegalArgumentException("not a Float");
+        }
+        return node.asDouble();
+    }
+
+    private static Object readJson(final JsonNode node) {
+        return MAPPER.treeToValue(node, Object.class);
+    }
+
+    private static <T> List<T> readList(final JsonNode node, final LeafType<T> item) {
+        if (!node.isArray()) {
+            throw new IllegalArgumentException("not a list");
+        }
+        return node.valueStream().map(item::read).toList();
+    }
+}

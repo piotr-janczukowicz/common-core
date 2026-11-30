@@ -10,6 +10,9 @@ module common.core {
 
     exports io.github.piotr_janczukowicz.annotation;
     exports io.github.piotr_janczukowicz.graphql;
+    exports io.github.piotr_janczukowicz.graphql.internal to
+            io.github.piotr_janczukowicz.githubgraphqlclient,
+            io.github.piotr_janczukowicz.gitlabgraphqlclient;
     exports io.github.piotr_janczukowicz.pagination;
     exports io.github.piotr_janczukowicz.util;
     exports io.github.piotr_janczukowicz.json;

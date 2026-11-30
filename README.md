@@ -14,7 +14,8 @@ Jackson 3, in one artifact:
   ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@RecordBuilder`.
 - **JSON**: a Jackson-free `JsonCodec` contract, an `OptionalNull` wrapper for PATCH-style payloads, Jackson adapters for
   union-shaped JSON, a module that reads collections as immutable ones, and a serializer that writes `5.0` as `5`.
-- **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types.
+- **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types, and the
+  runtime of the typed GraphQL clients.
 - **HTTP**: a small stack for REST clients, built on OkHttp, with immutable request and response types, a transport with
   composable decorators, and a client with authentication, redirects, an origin guard and polling.
 
@@ -256,6 +257,11 @@ Map<String, @Nullable Object> variables = Variables.builder()
         .value("input", input, CreateLabelInput::toVariable)
         .build();
 ```
+
+The same package holds the public types of the typed GraphQL clients: `Connection` (one page of a connection),
+`Paging` (which page to read), `GraphQLError` (one entry of a response's `errors`) and `Upload` (a file sent with a
+query). Their engine, which the generated selectors call, is in `io.github.piotr_janczukowicz.graphql.internal`. The
+module exports it only to the GraphQL client modules.
 
 ## HTTP
 
