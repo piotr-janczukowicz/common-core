@@ -20,9 +20,17 @@ import java.util.Map;
  * @param query query names to one or more values; an unmodifiable copy
  * @param headers headers of this call only
  * @param body request body, absent when there is none
+ * @param readOnly whether the call changes nothing on the server although its method may not be GET; the client then
+ *     retries it as it retries a GET and does not pace it as a mutation. Only a call that is certain to be read-only
+ *     may set it
  */
 public record HttpCall(
-        HttpMethod method, Target target, Map<String, List<String>> query, HttpHeaders headers, HttpBody body) {
+        HttpMethod method,
+        Target target,
+        Map<String, List<String>> query,
+        HttpHeaders headers,
+        HttpBody body,
+        boolean readOnly) {
 
     public HttpCall {
         requireNonNull(method, "method");
@@ -41,7 +49,7 @@ public record HttpCall(
      * @throws NullPointerException if an argument is {@code null}
      */
     public static HttpCall of(final HttpMethod method, final String path) {
-        return new HttpCall(method, new Path(path), Map.of(), HttpHeaders.empty(), HttpBody.absent());
+        return new HttpCall(method, new Path(path), Map.of(), HttpHeaders.empty(), HttpBody.absent(), false);
     }
 
     /**
@@ -54,7 +62,7 @@ public record HttpCall(
      * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URI
      */
     public static HttpCall of(final HttpMethod method, final URI uri) {
-        return new HttpCall(method, new AbsoluteUri(uri), Map.of(), HttpHeaders.empty(), HttpBody.absent());
+        return new HttpCall(method, new AbsoluteUri(uri), Map.of(), HttpHeaders.empty(), HttpBody.absent(), false);
     }
 
     /**
@@ -187,7 +195,7 @@ public record HttpCall(
         final Map<String, List<String>> values = new LinkedHashMap<>();
         query.forEach(
                 (name, value) -> values.put(name, List.of(requireNonNull(value, "query value of '" + name + "'"))));
-        return new HttpCall(method, target, values, headers, body);
+        return new HttpCall(method, target, values, headers, body, readOnly);
     }
 
     /**
@@ -198,7 +206,7 @@ public record HttpCall(
      * @throws NullPointerException if {@code query} is {@code null}
      */
     public HttpCall withQueryValues(final Map<String, List<String>> query) {
-        return new HttpCall(method, target, query, headers, body);
+        return new HttpCall(method, target, query, headers, body, readOnly);
     }
 
     /**
@@ -215,7 +223,7 @@ public record HttpCall(
      * @throws IllegalArgumentException if the name or value breaks the request header rules
      */
     public HttpCall withHeader(final String name, final String value) {
-        return new HttpCall(method, target, query, headers.with(name, value), body);
+        return new HttpCall(method, target, query, headers.with(name, value), body, readOnly);
     }
 
     /**
@@ -227,7 +235,7 @@ public record HttpCall(
      * @throws NullPointerException if {@code headers} is {@code null}
      */
     public HttpCall withHeaders(final HttpHeaders headers) {
-        return new HttpCall(method, target, query, this.headers.merge(headers), body);
+        return new HttpCall(method, target, query, this.headers.merge(headers), body, readOnly);
     }
 
     /**
@@ -238,7 +246,7 @@ public record HttpCall(
      * @throws NullPointerException if {@code body} is {@code null}
      */
     public HttpCall withBody(final HttpBody body) {
-        return new HttpCall(method, target, query, headers, body);
+        return new HttpCall(method, target, query, headers, body, readOnly);
     }
 
     /**
@@ -275,6 +283,7 @@ public record HttpCall(
         return body instanceof HttpBody.FileBody ? "file" : body.length().orElse(0) + " bytes";
     }
 
+    /** Where a call goes: a path below the API root or an absolute URI. */
     public sealed interface Target permits Path, AbsoluteUri {}
 
     /**

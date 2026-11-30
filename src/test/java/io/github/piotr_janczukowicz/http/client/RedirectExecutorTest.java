@@ -595,7 +595,12 @@ class RedirectExecutorTest {
 
     private static HttpRequest withCredentialId(final String uri) {
         return new HttpRequest(
-                HttpMethod.GET, ParsedUrl.of(URI.create(uri)), headers(), HttpBody.absent(), "app:1/installation:42");
+                HttpMethod.GET,
+                ParsedUrl.of(URI.create(uri)),
+                headers(),
+                HttpBody.absent(),
+                "app:1/installation:42",
+                false);
     }
 
     private static HttpRequest get(final String uri) {
@@ -850,5 +855,23 @@ class RedirectExecutorTest {
         executor.execute(request, 5, true);
 
         assertThat(secondExecutedRequest().method()).isEqualTo(HttpMethod.HEAD);
+    }
+
+    @Test
+    void execute_shouldKeepReadOnly_whenA307IsFollowed() throws IOException {
+        when(transport.execute(any()))
+                .thenReturn(redirect(HttpStatus.TEMPORARY_REDIRECT, "https://api.example.test/next"))
+                .thenReturn(ok());
+        final HttpRequest request = new HttpRequest(
+                HttpMethod.POST,
+                ParsedUrl.of(URI.create("https://api.example.test/start")),
+                headers(),
+                HttpBody.of(new byte[] {9}),
+                null,
+                true);
+
+        follower().execute(request, RedirectPolicy.defaults().maxHops(), true);
+
+        assertThat(secondExecutedRequest().readOnly()).isTrue();
     }
 }

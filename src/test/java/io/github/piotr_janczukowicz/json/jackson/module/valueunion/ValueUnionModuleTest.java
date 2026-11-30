@@ -449,7 +449,7 @@ class ValueUnionModuleTest {
     }
 
     @Test
-    void version_shouldNameTheModule() {
+    void version_shouldNameTheModule_whenTheVersionIsAsked() {
         final ValueUnionModule module = new ValueUnionModule();
 
         final String artifact = module.version().getArtifactId();

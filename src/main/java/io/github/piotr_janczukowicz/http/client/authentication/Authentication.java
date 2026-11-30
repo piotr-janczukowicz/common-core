@@ -7,8 +7,8 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.SET_COOKIE;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
-import io.github.piotr_janczukowicz.http.Digests;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
+import io.github.piotr_janczukowicz.http.internal.Digests;
 import io.github.piotr_janczukowicz.util.EncodingUtils;
 import io.github.piotr_janczukowicz.util.StringUtils;
 import java.nio.charset.StandardCharsets;
@@ -26,9 +26,9 @@ import java.util.stream.Stream;
  * <p>It also names the principal the credential belongs to, its {@code identity}. The identity is never a secret: the
  * rate-limit gate and the response cache key their state by it, so that a limit that was hit survives a rotation of the
  * token. Unless a provider names the principal with {@link #withIdentity(String)}, it is a keyed digest of the
- * credential ({@link Digests#keyedSha256Hex(String)}): the same credential has the same identity for as long as the
- * process lives, and a different one in the next process, so an identity that reaches a log or an event cannot be
- * matched against guessed credentials. Do not store it or compare it across processes.
+ * credential: the same credential has the same identity for as long as the process lives, and a different one in the
+ * next process, so an identity that reaches a log or an event cannot be matched against guessed credentials. Do not
+ * store it or compare it across processes.
  *
  * <p>A credential of type {@link Type#HEADER} is not sent as {@code Authorization}: it is the raw value of a header of
  * its own, such as GitLab's {@code JOB-TOKEN}. It has the same guarantees as the others: it is never shown by
@@ -48,8 +48,10 @@ import java.util.stream.Stream;
  */
 public record Authentication(Type type, String value, String identity, String headerName) {
 
+    /** Scheme name of basic authentication, as it appears in the {@code Authorization} header. */
     public static final String BASIC = "Basic";
 
+    /** Scheme name of bearer authentication, as it appears in the {@code Authorization} header. */
     public static final String BEARER = "Bearer";
 
     private static final String VALUE_PARAMETER = "value";
@@ -59,6 +61,10 @@ public record Authentication(Type type, String value, String identity, String he
             .map(name -> name.toLowerCase(Locale.ROOT))
             .collect(Collectors.toUnmodifiableSet());
 
+    /**
+     * How the credential is sent: with the {@code Basic} scheme, with the {@code Bearer} scheme, or as the value of a
+     * header of its own.
+     */
     public enum Type {
         BASIC(Authentication.BASIC),
         BEARER(Authentication.BEARER),

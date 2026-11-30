@@ -165,7 +165,121 @@ class ImmutableCollectionsModuleTest {
     }
 
     @Test
-    void getEmptyValue_shouldReturnEmptyList() {
+    @SuppressWarnings("unchecked")
+    void readValue_shouldFreezeNestedValues_whenValueTypeIsObject() {
+        final String json = "{\"map\":{\"inner\":{\"z\":1}},\"list\":[1,[2,3],{\"k\":\"v\"}]}";
+
+        final Map<String, Object> tree = MAPPER.readValue(json, new TypeReference<>() {});
+        final Map<String, Object> map = (Map<String, Object>) tree.get("map");
+        final List<Object> list = (List<Object>) tree.get("list");
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> tree.put("x", 1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> map.put("x", 1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((Map<String, Object>) map.get("inner")).put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> list.add(1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((List<Object>) list.get(1)).add(1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((Map<String, Object>) list.get(2)).put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readValue_shouldFreezeNestedValues_whenRootTypeIsObject() {
+        final Object tree = MAPPER.readValue("[{\"a\":[1]},[[2]]]", Object.class);
+        final List<Object> list = (List<Object>) tree;
+        final Map<String, Object> map = (Map<String, Object>) list.getFirst();
+        final List<Object> nested = (List<Object>) list.get(1);
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> list.add(1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> map.put("x", 1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((List<Object>) map.get("a")).add(1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> nested.add(1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((List<Object>) nested.getFirst()).add(1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readValue_shouldFreezeNestedValues_whenFieldTypeIsObject() {
+        final FreeForm holder = MAPPER.readValue("{\"value\":{\"a\":{\"b\":[1]}}}", FreeForm.class);
+        final Map<String, Object> value = (Map<String, Object>) holder.value();
+        final Map<String, Object> inner = (Map<String, Object>) value.get("a");
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> value.put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> inner.put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((List<Object>) inner.get("b")).add(1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readValue_shouldFreezeNestedValues_whenListOfFreeFormMaps() {
+        final List<Map<String, Object>> rows =
+                MAPPER.readValue("[{\"a\":{\"b\":2},\"c\":[3]}]", new TypeReference<>() {});
+        final Map<String, Object> row = rows.getFirst();
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> row.put("x", 1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((Map<String, Object>) row.get("a")).put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((List<Object>) row.get("c")).add(1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readValue_shouldKeepNullsAndOrder_whenNestedValueTypeIsObject() {
+        final Object tree = MAPPER.readValue("{\"n\":{\"z\":1,\"a\":null,\"m\":[null,2,1]}}", Object.class);
+        final Map<String, Object> nested = (Map<String, Object>) ((Map<String, Object>) tree).get("n");
+
+        assertSoftly(softly -> {
+            softly.assertThat(nested.keySet()).containsExactly("z", "a", "m");
+            softly.assertThat(nested).containsEntry("a", null);
+            softly.assertThat((List<Object>) nested.get("m")).containsExactly(null, 2, 1);
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void readValue_shouldReturnEmptyUnmodifiable_whenNestedObjectOrArrayIsEmpty() {
+        final Map<String, Object> tree = MAPPER.readValue("{\"o\":{},\"a\":[]}", new TypeReference<>() {});
+        final Map<String, Object> object = (Map<String, Object>) tree.get("o");
+        final List<Object> array = (List<Object>) tree.get("a");
+
+        assertSoftly(softly -> {
+            softly.assertThat(object).isEmpty();
+            softly.assertThat(array).isEmpty();
+            softly.assertThat(catchThrowable(() -> object.put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> array.add(1))).isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    void readValue_shouldReturnTypedRecords_whenListOfRecordsHoldsNestedObjects() {
+        final List<Item> items = MAPPER.readValue("[{\"name\":\"a\"},{\"name\":\"b\"}]", new TypeReference<>() {});
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly(new Item("a"), new Item("b"));
+            softly.assertThat(catchThrowable(() -> items.add(new Item("c"))))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    void getEmptyValue_shouldReturnEmptyList_whenTheTypeIsAList() {
         final ImmutableListDeserializer deserializer = new ImmutableListDeserializer(delegateFor(List.class));
 
         final Object value = deserializer.getEmptyValue(MAPPER._deserializationContext());
@@ -174,7 +288,7 @@ class ImmutableCollectionsModuleTest {
     }
 
     @Test
-    void getEmptyValue_shouldReturnEmptySet() {
+    void getEmptyValue_shouldReturnEmptySet_whenTheTypeIsASet() {
         final ImmutableSetDeserializer deserializer = new ImmutableSetDeserializer(delegateFor(Set.class));
 
         final Object value = deserializer.getEmptyValue(MAPPER._deserializationContext());
@@ -183,7 +297,7 @@ class ImmutableCollectionsModuleTest {
     }
 
     @Test
-    void getEmptyValue_shouldReturnEmptyMap() {
+    void getEmptyValue_shouldReturnEmptyMap_whenTheTypeIsAMap() {
         final ImmutableMapDeserializer deserializer = new ImmutableMapDeserializer(delegateFor(Map.class));
 
         final Object value = deserializer.getEmptyValue(MAPPER._deserializationContext());
@@ -202,6 +316,8 @@ class ImmutableCollectionsModuleTest {
     }
 
     record Item(String name) {}
+
+    record FreeForm(Object value) {}
 
     record Holder(
             List<Item> items,

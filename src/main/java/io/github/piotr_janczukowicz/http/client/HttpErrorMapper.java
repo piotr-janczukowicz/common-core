@@ -1,12 +1,11 @@
 package io.github.piotr_janczukowicz.http.client;
 
-import static io.github.piotr_janczukowicz.http.HttpHeaderNames.LOCATION;
-
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;
 
+/** Turns an unsuccessful response into the exception that a client throws for it. */
 @FunctionalInterface
 public interface HttpErrorMapper {
 
@@ -21,8 +20,8 @@ public interface HttpErrorMapper {
     RuntimeException map(HttpMethod method, HttpResponse response, URI requestUri);
 
     /**
-     * Maps a redirect-policy failure. The {@code Location} header is left out of the exception's headers because it
-     * often carries signed tokens.
+     * Maps a redirect-policy failure. The headers of {@code response} never include {@code Location}, because it often
+     * carries signed tokens; the mapper passes them on as they are.
      *
      * @param response redirect or last response
      * @param message failure message
@@ -37,7 +36,6 @@ public interface HttpErrorMapper {
             final @Nullable String rawBody,
             final @Nullable HttpMethod method,
             final URI uri) {
-        return new HttpException(
-                response.statusCode(), message, rawBody, response.headers().without(LOCATION), method, uri);
+        return new HttpException(response.statusCode(), message, rawBody, response.headers(), method, uri);
     }
 }

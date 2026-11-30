@@ -31,6 +31,26 @@ class QueryParametersTest {
     }
 
     @Test
+    void value_shouldThrow_whenTheTypeIsNotAccepted() {
+        final QueryParameters parameters = QueryParameters.builder();
+
+        final Throwable thrown = catchThrowable(() -> parameters.value("order_by", Order.CREATED));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("order_by");
+    }
+
+    @Test
+    void value_shouldAddTheText_whenTheTypeIsNumberBooleanTemporalOrCharSequence() {
+        final Map<String, String> query = QueryParameters.builder()
+                .value("a", 1L)
+                .value("b", new StringBuilder("x"))
+                .value("c", java.time.LocalDate.parse("2026-01-02"))
+                .build();
+
+        assertThat(query).containsExactly(Map.entry("a", "1"), Map.entry("b", "x"), Map.entry("c", "2026-01-02"));
+    }
+
+    @Test
     void build_shouldKeepTheOrderOfTheCalls_whenSeveralKindsAreAdded() {
         final QueryParameters parameters = QueryParameters.builder();
 

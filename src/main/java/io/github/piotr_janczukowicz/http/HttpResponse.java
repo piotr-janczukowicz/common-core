@@ -108,6 +108,15 @@ public record HttpResponse(int statusCode, HttpHeaders headers, HttpBody body) {
     }
 
     /**
+     * The named status of {@link #statusCode()}.
+     *
+     * @return the status, or empty when {@link HttpStatus} names no status with that code
+     */
+    public Optional<HttpStatus> status() {
+        return HttpStatus.of(statusCode);
+    }
+
+    /**
      * Whether {@link #statusCode()} is HTTP 2xx.
      *
      * @return {@code true} if successful

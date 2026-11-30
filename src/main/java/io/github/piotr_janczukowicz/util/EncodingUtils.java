@@ -3,7 +3,12 @@ package io.github.piotr_janczukowicz.util;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Optional;
 
 /**
  * Encoding and decoding helpers.
@@ -70,5 +75,27 @@ public final class EncodingUtils {
         requireNonNull(value, "value");
 
         return decodeBase64(value.replace("\n", "").replace("\r", ""), message);
+    }
+
+    /**
+     * Decodes {@code bytes} as UTF-8, refusing malformed or unmappable input instead of replacing it.
+     *
+     * @param bytes bytes to decode; not changed
+     * @return the text, or empty if {@code bytes} is not valid UTF-8; an empty array gives an empty string
+     * @throws NullPointerException if {@code bytes} is {@code null}
+     */
+    public static Optional<String> decodeUtf8Strict(final byte[] bytes) {
+        requireNonNull(bytes, "bytes");
+
+        try {
+            return Optional.of(StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString());
+        } catch (final CharacterCodingException ignored) {
+            return Optional.empty();
+        }
     }
 }

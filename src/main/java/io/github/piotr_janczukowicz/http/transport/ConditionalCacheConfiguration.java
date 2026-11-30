@@ -42,6 +42,7 @@ public record ConditionalCacheConfiguration(int maxEntries, int maxBodyBytes, lo
         return new Builder();
     }
 
+    /** Collects the settings of a {@link ConditionalCacheConfiguration}. */
     public static final class Builder {
         private int maxEntries = DEFAULT_MAX_ENTRIES;
         private int maxBodyBytes = DEFAULT_MAX_BODY_BYTES;

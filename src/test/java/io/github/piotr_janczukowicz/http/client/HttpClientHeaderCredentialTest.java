@@ -18,6 +18,8 @@ import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.client.authentication.Authentication;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
+import io.github.piotr_janczukowicz.http.client.internal.ClientBuilds;
+import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -195,6 +197,68 @@ class HttpClientHeaderCredentialTest {
             softly.assertThat(captor.getAllValues().get(1).headers().get(JOB_TOKEN))
                     .isEmpty();
         });
+    }
+
+    @Test
+    void execute_shouldSendOnlyTheCallsToken_whenTheCallSetsAHeaderTheVendorNamesAsCredential() throws IOException {
+        when(transport.execute(any())).thenReturn(ok());
+        final HttpCall call = HttpCall.get("/api/v4/projects").withHeader("private-token", "glpat-own");
+
+        try (HttpClient client = vendorClient(provider(false))) {
+            client.execute(call);
+        }
+
+        final HttpRequest sent = sent();
+        assertSoftly(softly -> {
+            softly.assertThat(asked).hasValue(0);
+            softly.assertThat(sent.headers().get("PRIVATE-TOKEN")).contains("glpat-own");
+            softly.assertThat(sent.headers().get(JOB_TOKEN)).isEmpty();
+            softly.assertThat(sent.credentialKey()).startsWith("id:header:private-token:");
+            softly.assertThat(sent.credentialKey()).doesNotContain("glpat-own");
+        });
+    }
+
+    @Test
+    void execute_shouldNotObserveTheResponse_whenTheCallSetsAHeaderTheVendorNamesAsCredential() throws IOException {
+        when(transport.execute(any())).thenReturn(ok());
+        final AtomicInteger observed = new AtomicInteger();
+
+        try (HttpClient client = vendorClient(provider(false), observed)) {
+            client.execute(HttpCall.get("/api/v4/projects").withHeader("PRIVATE-TOKEN", "glpat-own"));
+            client.execute(HttpCall.get("/api/v4/projects"));
+        }
+
+        assertThat(observed).hasValue(1);
+    }
+
+    @Test
+    void execute_shouldNotTreatTheHeaderAsCredential_whenTheVendorDoesNotNameIt() throws IOException {
+        when(transport.execute(any())).thenReturn(ok());
+        final HttpCall call = HttpCall.get("/api/v4/projects").withHeader("PRIVATE-TOKEN", "glpat-own");
+
+        try (HttpClient client = client(provider(false), RedirectPolicy.defaults())) {
+            client.execute(call);
+        }
+
+        assertThat(sent().headers().get(JOB_TOKEN)).contains("job-1");
+    }
+
+    private HttpClient vendorClient(final AuthenticationProvider auth) {
+        return vendorClient(auth, new AtomicInteger());
+    }
+
+    private HttpClient vendorClient(final AuthenticationProvider auth, final AtomicInteger observed) {
+        return ClientBuilds.http(
+                        transport,
+                        BASE,
+                        HttpHeaders.empty(),
+                        new HttpOriginGuard(BASE),
+                        HttpException::from,
+                        auth,
+                        Set.of("Authorization", "PRIVATE-TOKEN", "JOB-TOKEN"),
+                        headers -> observed.incrementAndGet(),
+                        null)
+                .build();
     }
 
     private HttpRequest sent() throws IOException {

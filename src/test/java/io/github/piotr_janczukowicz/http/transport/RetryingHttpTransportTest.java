@@ -16,6 +16,7 @@ import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.HttpStreamResponse;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
 import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -263,7 +264,7 @@ class RetryingHttpTransportTest {
 
         final Throwable thrown;
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, configuration, detector, unused -> {}, Clock.systemUTC())) {
+                TestRetrying.of(delegate, configuration, detector, unused -> {}, Clock.systemUTC())) {
             thrown = catchThrowable(() -> transport.stream(request));
         }
 
@@ -306,7 +307,7 @@ class RetryingHttpTransportTest {
                 .fullJitter(false)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {
             throw new InterruptedException("stopped");
         })) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
@@ -380,7 +381,7 @@ class RetryingHttpTransportTest {
         final RetryConfiguration configuration =
                 RetryConfiguration.builder().maxIoAttempts(1).build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
 
             assertThat(thrown).isInstanceOf(IOException.class);
@@ -455,8 +456,7 @@ class RetryingHttpTransportTest {
     void constructor_shouldThrow_whenSleeperIsNull() {
         final RetryConfiguration config = RetryConfiguration.defaults();
 
-        final Throwable thrown =
-                catchThrowable(() -> new RetryingHttpTransport(delegate, config, (RetryingHttpTransport.Sleeper) null));
+        final Throwable thrown = catchThrowable(() -> TestRetrying.of(delegate, config, null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("sleeper");
     }
@@ -465,8 +465,7 @@ class RetryingHttpTransportTest {
     void constructor_shouldThrow_whenDetectorIsNull() {
         final RetryConfiguration config = RetryConfiguration.defaults();
 
-        final Throwable thrown =
-                catchThrowable(() -> new RetryingHttpTransport(delegate, config, (RateLimitDetector) null));
+        final Throwable thrown = catchThrowable(() -> new RetryingHttpTransport(delegate, config, null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("rateLimitDetector");
     }
@@ -485,7 +484,7 @@ class RetryingHttpTransportTest {
 
         final HttpResponse response;
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, config, detector, unused -> {}, Clock.systemUTC())) {
+                TestRetrying.of(delegate, config, detector, unused -> {}, Clock.systemUTC())) {
             response = transport.execute(request);
         }
 
@@ -532,7 +531,7 @@ class RetryingHttpTransportTest {
                 RetryConfiguration.builder().retryRateLimitedResponses(false).build();
 
         final HttpResponse response;
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             response = transport.execute(request);
         }
 
@@ -547,7 +546,7 @@ class RetryingHttpTransportTest {
         final RetryConfiguration configuration =
                 RetryConfiguration.builder().retryIoExceptions(false).build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
 
             assertThat(thrown).isInstanceOf(IOException.class).hasMessage("reset");
@@ -568,8 +567,8 @@ class RetryingHttpTransportTest {
                 .fullJitter(false)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
-                delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
+        try (final RetryingHttpTransport transport =
+                TestRetrying.of(delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
             transport.execute(request);
         }
 
@@ -590,7 +589,7 @@ class RetryingHttpTransportTest {
 
         final HttpResponse response;
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
+                TestRetrying.of(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
             response = transport.execute(request);
         }
 
@@ -614,7 +613,7 @@ class RetryingHttpTransportTest {
 
         final HttpResponse response;
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
+                TestRetrying.of(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
             response = transport.execute(request);
         }
 
@@ -636,7 +635,7 @@ class RetryingHttpTransportTest {
         final List<Duration> sleeps = new ArrayList<>();
 
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
+                TestRetrying.of(delegate, configuration, sleeps::add, FIXED_CLOCK)) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
 
             assertThat(thrown).isSameAs(failure);
@@ -652,7 +651,7 @@ class RetryingHttpTransportTest {
         when(delegate.execute(request)).thenThrow(new ResponseTooLargeException(10));
 
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, RetryConfiguration.defaults(), unused -> {})) {
+                TestRetrying.of(delegate, RetryConfiguration.defaults(), unused -> {})) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
 
             assertThat(thrown).isInstanceOf(ResponseTooLargeException.class);
@@ -689,9 +688,9 @@ class RetryingHttpTransportTest {
         final RetryConfiguration configuration =
                 RetryConfiguration.builder().fullJitter(false).build();
 
-        final RetryingHttpTransport.Sleeper sleeper = sleeps::add;
+        final Sleeper sleeper = sleeps::add;
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, sleeper)) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, sleeper)) {
             transport.execute(request);
         }
 
@@ -722,8 +721,8 @@ class RetryingHttpTransportTest {
                 .rateLimitJitter(Duration.ZERO)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
-                delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
+        try (final RetryingHttpTransport transport =
+                TestRetrying.of(delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
             transport.execute(request);
         }
 
@@ -744,8 +743,8 @@ class RetryingHttpTransportTest {
                 .rateLimitJitter(Duration.ZERO)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
-                delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
+        try (final RetryingHttpTransport transport =
+                TestRetrying.of(delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
             transport.execute(getRequest());
         }
 
@@ -814,7 +813,7 @@ class RetryingHttpTransportTest {
                 .maxBackoff(Duration.ZERO)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             final Throwable thrown = catchThrowable(() -> transport.execute(request));
 
             assertThat(thrown).isSameAs(second).hasSuppressedException(first);
@@ -866,11 +865,11 @@ class RetryingHttpTransportTest {
         when(delegate.execute(request)).thenReturn(unavailable);
         final List<Duration> sleeps = new ArrayList<>();
 
-        final RetryingHttpTransport.Sleeper sleeper = sleeps::add;
+        final Sleeper sleeper = sleeps::add;
 
         final HttpResponse response;
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, RetryConfiguration.defaults(), sleeper)) {
+                TestRetrying.of(delegate, RetryConfiguration.defaults(), sleeper)) {
             response = transport.execute(request);
         }
 
@@ -931,7 +930,7 @@ class RetryingHttpTransportTest {
                 .build();
 
         final HttpResponse response;
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             response = transport.execute(request);
         }
 
@@ -954,7 +953,7 @@ class RetryingHttpTransportTest {
                 .build();
         final AtomicInteger sleptMillis = new AtomicInteger();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
+        try (final RetryingHttpTransport transport = TestRetrying.of(
                 delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()), FIXED_CLOCK)) {
             transport.execute(request);
         }
@@ -974,8 +973,8 @@ class RetryingHttpTransportTest {
         final RetryConfiguration configuration =
                 RetryConfiguration.builder().fullJitter(false).build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
-                delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
+        try (final RetryingHttpTransport transport =
+                TestRetrying.of(delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
             transport.execute(request);
         }
 
@@ -1008,7 +1007,7 @@ class RetryingHttpTransportTest {
                 RetryConfiguration.builder().retriedStatuses(Set.of()).build();
 
         final HttpResponse response;
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(delegate, configuration, unused -> {})) {
+        try (final RetryingHttpTransport transport = TestRetrying.of(delegate, configuration, unused -> {})) {
             response = transport.execute(request);
         }
 
@@ -1126,7 +1125,7 @@ class RetryingHttpTransportTest {
     }
 
     private RetryingHttpTransport newTransport() {
-        return new RetryingHttpTransport(
+        return TestRetrying.of(
                 delegate,
                 RetryConfiguration.builder()
                         .defaultBackoff(Duration.ZERO)
@@ -1150,8 +1149,8 @@ class RetryingHttpTransportTest {
                 .rateLimitJitter(Duration.ZERO)
                 .build();
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
-                delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
+        try (final RetryingHttpTransport transport =
+                TestRetrying.of(delegate, configuration, duration -> sleptMillis.set((int) duration.toMillis()))) {
             transport.execute(request);
         }
         return sleptMillis.get();
@@ -1163,7 +1162,7 @@ class RetryingHttpTransportTest {
         when(delegate.execute(request)).thenReturn(limited);
 
         try (final RetryingHttpTransport transport =
-                new RetryingHttpTransport(delegate, RetryConfiguration.builder().build(), unused -> {
+                TestRetrying.of(delegate, RetryConfiguration.builder().build(), unused -> {
                     throw new InterruptedException("stopped");
                 })) {
             return catchThrowable(() -> transport.execute(request));
@@ -1212,7 +1211,7 @@ class RetryingHttpTransportTest {
         final HttpResponse ok = new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null);
         when(delegate.execute(request)).thenThrow(new SocketException("reset")).thenReturn(ok);
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
+        try (final RetryingHttpTransport transport = TestRetrying.of(
                 delegate,
                 RetryConfiguration.builder()
                         .retriedMethods(Set.of(HttpMethod.PUT))
@@ -1235,7 +1234,7 @@ class RetryingHttpTransportTest {
         final NonRetryableIOException closed = new NonRetryableIOException("transport closed");
         when(delegate.execute(request)).thenThrow(new SocketException("reset")).thenThrow(closed);
         final RetryingHttpTransport[] holder = new RetryingHttpTransport[1];
-        holder[0] = new RetryingHttpTransport(
+        holder[0] = TestRetrying.of(
                 delegate,
                 RetryConfiguration.builder()
                         .defaultBackoff(Duration.ofMillis(1))

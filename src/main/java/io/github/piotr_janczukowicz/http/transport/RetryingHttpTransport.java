@@ -12,6 +12,7 @@ import io.github.piotr_janczukowicz.http.HttpStreamResponse;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
 import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
 import io.github.piotr_janczukowicz.http.internal.RetryingTransportAccess;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -52,7 +53,8 @@ import org.slf4j.LoggerFactory;
  * {@link SocketTimeoutException} (including the {@code timeout} raised when an overall call timeout expires, which is a
  * deadline and not a transient fault), and any failure once the thread is interrupted. A {@link SocketTimeoutException}
  * (connect, read or write inactivity timeout), a connection reset and a plain {@code SSLException} are retried like
- * other I/O failures, that is for GET, HEAD and OPTIONS by default. A {@link java.net.ConnectException} or
+ * other I/O failures, that is for GET, HEAD and OPTIONS by default, and for a {@linkplain HttpRequest#readOnly()
+ * read-only} request of any method whenever GET is among the retried methods. A {@link java.net.ConnectException} or
  * {@link java.net.NoRouteToHostException} means the connection was never opened, so no request byte was sent, and it is
  * retried for every method. A transport below this one must therefore throw these two only when no byte of the request
  * was sent, and give a failure after sending began another type, such as a {@link java.net.SocketException}.
@@ -68,7 +70,8 @@ import org.slf4j.LoggerFactory;
  * the pause is not an attempt, but it uses the rate-limit budget like waiting out a rate-limited response: a call waits
  * at most {@code maxRateLimitAttempts - 1} times in total for rate limits. If the pause would exceed
  * {@code maxRateLimitWait} or the total deadline, or rate-limit retries are off, or that budget is used up, the call
- * returns the stored rejection without sending anything: same status and the first 8 KiB of the body, no {@code Date},
+ * returns the stored rejection without sending anything: the status and the first 8 KiB of the body of a rejected
+ * response, or a 429 with no body when the limit was reported in a successful response, no {@code Date},
  * {@code Retry-After} set to the time left in whole seconds, and the header
  * {@value io.github.piotr_janczukowicz.http.HttpHeaderNames#X_CLIENT_RATE_LIMIT_GATE} with the value
  * {@value RateLimitGateHeaders#BLOCKED}. This check happens before the delegate, so a pause holds no slot of a
@@ -123,7 +126,7 @@ public final class RetryingHttpTransport implements HttpTransport {
      * @throws NullPointerException if {@code delegate} or {@code configuration} is {@code null}
      */
     public RetryingHttpTransport(final HttpTransport delegate, final RetryConfiguration configuration) {
-        this(delegate, configuration, (Sleeper) Thread::sleep);
+        this(delegate, configuration, RateLimitDetector.defaults());
     }
 
     /**
@@ -148,106 +151,20 @@ public final class RetryingHttpTransport implements HttpTransport {
     }
 
     /**
-     * Retrying wrapper with a given pause between attempts. The retry policy reads the system clock, because it turns
-     * the absolute reset times that a server names into waits; the rate-limit gate measures how long its blocks last on
-     * a monotonic clock, so that a step of the system clock does not stretch or end a block.
-     *
-     * @param delegate transport that performs one attempt
-     * @param configuration retry policy data
-     * @param sleeper pause between attempts
-     */
-    RetryingHttpTransport(final HttpTransport delegate, final RetryConfiguration configuration, final Sleeper sleeper) {
-        this(delegate, configuration, sleeper, Clock.systemUTC(), new MonotonicClock(), RetryPolicy.defaultRandom());
-    }
-
-    /**
-     * Retrying wrapper over {@code delegate} with an injected pause and clock, with a given pause and clock. The clock
-     * serves both the retry policy and the rate-limit gate.
-     *
-     * @param delegate transport that performs each attempt
-     * @param configuration retry policy data
-     * @param sleeper pause between attempts
-     * @param clock time source for reset times and gate blocks
-     * @throws NullPointerException if any argument is {@code null}
-     */
-    RetryingHttpTransport(
-            final HttpTransport delegate,
-            final RetryConfiguration configuration,
-            final Sleeper sleeper,
-            final Clock clock) {
-        this(delegate, configuration, sleeper, clock, RetryPolicy.defaultRandom());
-    }
-
-    /**
-     * Retrying wrapper over {@code delegate} with an injected pause, clock and random source, clock and random source.
-     *
-     * @param delegate transport that performs each attempt
-     * @param configuration retry policy data
-     * @param sleeper pause between attempts
-     * @param clock time source for reset times and gate blocks
-     * @param random jitter source
-     * @throws NullPointerException if any argument is {@code null}
-     */
-    RetryingHttpTransport(
-            final HttpTransport delegate,
-            final RetryConfiguration configuration,
-            final Sleeper sleeper,
-            final Clock clock,
-            final RandomGenerator random) {
-        this(delegate, configuration, sleeper, clock, clock, random);
-    }
-
-    /**
-     * Retrying wrapper over {@code delegate} with a rate-limit detector, a given pause and a given clock. The clock
-     * serves both the retry policy and the rate-limit gate.
+     * Retrying wrapper over {@code delegate} with a rate-limit detector, a given pause, clocks and a random source. The
+     * retry policy reads {@code policyClock}, because it turns the absolute reset times that a server names into waits;
+     * the rate-limit gate measures how long its blocks last on {@code gateClock}, which should be monotonic so that a
+     * step of the system clock does not stretch or end a block.
      *
      * @param delegate transport that performs each attempt
      * @param configuration retry policy data
      * @param detector recognizes rate-limited responses
      * @param sleeper pause between attempts
-     * @param clock time source for reset times and gate blocks
-     * @throws NullPointerException if any argument is {@code null}
-     */
-    RetryingHttpTransport(
-            final HttpTransport delegate,
-            final RetryConfiguration configuration,
-            final RateLimitDetector detector,
-            final Sleeper sleeper,
-            final Clock clock) {
-        this(delegate, configuration, detector, sleeper, clock, RetryPolicy.defaultRandom());
-    }
-
-    /**
-     * Retrying wrapper over {@code delegate} with a rate-limit detector and a given pause, clock and random source.
-     *
-     * @param delegate transport that performs each attempt
-     * @param configuration retry policy data
-     * @param detector recognizes rate-limited responses
-     * @param sleeper pause between attempts
-     * @param clock time source for reset times and gate blocks
+     * @param policyClock time source for reset times
+     * @param gateClock time source for gate blocks
      * @param random jitter source
      * @throws NullPointerException if any argument is {@code null}
      */
-    RetryingHttpTransport(
-            final HttpTransport delegate,
-            final RetryConfiguration configuration,
-            final RateLimitDetector detector,
-            final Sleeper sleeper,
-            final Clock clock,
-            final RandomGenerator random) {
-        this(delegate, configuration, detector, sleeper, clock, clock, random);
-    }
-
-    RetryingHttpTransport(
-            final HttpTransport delegate,
-            final RetryConfiguration configuration,
-            final Sleeper sleeper,
-            final Clock policyClock,
-            final Clock gateClock,
-            final RandomGenerator random) {
-        this(delegate, configuration, RateLimitDetector.defaults(), sleeper, policyClock, gateClock, random);
-    }
-
     RetryingHttpTransport(
             final HttpTransport delegate,
             final RetryConfiguration configuration,
@@ -371,9 +288,10 @@ public final class RetryingHttpTransport implements HttpTransport {
     }
 
     /**
-     * Number of rate limits the gate currently holds.
+     * A diagnostic: the number of credentials or resources that the rate-limit gate currently holds back. It is not
+     * needed to use the transport.
      *
-     * @return count of limits held, or {@code 0} when limits are not coordinated across calls
+     * @return count of credentials or resources held back, or {@code 0} when limits are not coordinated across calls
      */
     public int gateSize() {
         return gate == null ? 0 : gate.size();
@@ -389,7 +307,7 @@ public final class RetryingHttpTransport implements HttpTransport {
 
     /**
      * Wait for a limit that names neither a {@code Retry-After} nor a reset. The gate escalates it per credential and
-     * bucket; without a gate, each call escalates its own waits as before.
+     * bucket; without a gate, each call escalates its own waits by its rate-limit attempt.
      */
     private Duration unnamedWait(
             final HttpRequest request, final RetryAttempts attempts, final @Nullable String bucket) {
@@ -515,7 +433,9 @@ public final class RetryingHttpTransport implements HttpTransport {
             final RetryAttempts attempts,
             final @Nullable Instant deadline)
             throws IOException {
-        final Instant until = gate == null ? null : gate.block(request, verdict.bucket(), verdict.required(), response);
+        final HttpResponse rejection = response.isSuccessful() ? ExhaustedRejection.of(response) : response;
+        final Instant until =
+                gate == null ? null : gate.block(request, verdict.bucket(), verdict.required(), rejection);
         return switch (verdict.outcome()) {
             case NOT_RETRIED -> true;
             case ATTEMPTS_EXHAUSTED ->
@@ -642,17 +562,5 @@ public final class RetryingHttpTransport implements HttpTransport {
         interrupted.initCause(lastFailure);
         interrupted.addSuppressed(cause);
         return interrupted;
-    }
-
-    @FunctionalInterface
-    public interface Sleeper {
-
-        /**
-         * Pauses for {@code duration}.
-         *
-         * @param duration time to wait
-         * @throws InterruptedException if the wait is interrupted
-         */
-        void sleep(Duration duration) throws InterruptedException;
     }
 }

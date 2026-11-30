@@ -6,6 +6,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -881,6 +882,25 @@ class HttpHeadersTest {
         final OptionalLong number = headers.getLong("X-Count");
 
         assertThat(number).isEmpty();
+    }
+
+    @Test
+    void getEpochSecond_shouldReadAnInstant_whenTheHeaderHoldsAUnixTime() {
+        final HttpHeaders headers = HttpHeaders.of("RateLimit-Reset", "1609844400");
+
+        final Optional<Instant> instant = headers.getEpochSecond("ratelimit-reset");
+
+        assertThat(instant).contains(Instant.parse("2021-01-05T11:00:00Z"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x", "-1", "253402300800"})
+    void getEpochSecond_shouldBeEmpty_whenTheHeaderIsNoUsableTime(final String value) {
+        final HttpHeaders headers = HttpHeaders.of("RateLimit-Reset", value);
+
+        final Optional<Instant> instant = headers.getEpochSecond("RateLimit-Reset");
+
+        assertThat(instant).isEmpty();
     }
 
     @Test

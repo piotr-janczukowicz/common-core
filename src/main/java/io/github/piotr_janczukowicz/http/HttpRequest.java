@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.AUTHORIZATION;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
+import io.github.piotr_janczukowicz.http.internal.Digests;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import java.net.URI;
 import java.util.Map;
@@ -25,18 +26,21 @@ import org.jspecify.annotations.Nullable;
  * @param credentialId stable identity of the principal the request is sent for, as {@code Authentication.identity()}
  *     gives it, or {@code null} when there is none. It is never a secret: decorators key their per-credential state by
  *     it, through {@link #credentialKey()}, and without it they key by a digest of the {@code Authorization} header
+ * @param readOnly whether the request changes nothing on the server although its method may not be GET; the retry
+ *     decorator then retries it as it retries a GET, and the pacing decorator does not pace it
  */
 public record HttpRequest(
         HttpMethod method,
         ParsedUrl url,
         HttpHeaders headers,
         HttpBody body,
-        @Nullable String credentialId) {
+        @Nullable String credentialId,
+        boolean readOnly) {
 
     private static final String ANONYMOUS = "anonymous";
 
     /**
-     * Request without a credential identity.
+     * Request without a credential identity that is not read-only.
      *
      * @param method HTTP method
      * @param url request target
@@ -50,17 +54,18 @@ public record HttpRequest(
             final ParsedUrl url,
             final @Nullable HttpHeaders headers,
             final @Nullable HttpBody body) {
-        this(method, url, headers, body, null);
+        this(method, url, headers, body, null, false);
     }
 
     /**
-     * Request with a credential identity.
+     * Request with a credential identity and the read-only flag.
      *
      * @param method HTTP method
      * @param url request target
      * @param headers request headers; {@code null} becomes empty
      * @param body request body; {@code null} becomes absent
      * @param credentialId identity of the principal, or {@code null} for none; a blank value is refused
+     * @param readOnly whether the request changes nothing on the server
      * @throws NullPointerException if {@code method} or {@code url} is {@code null}
      * @throws IllegalArgumentException if a GET or HEAD request has a body, or {@code credentialId} is blank
      */
@@ -69,7 +74,8 @@ public record HttpRequest(
             final ParsedUrl url,
             final @Nullable HttpHeaders headers,
             final @Nullable HttpBody body,
-            final @Nullable String credentialId) {
+            final @Nullable String credentialId,
+            final boolean readOnly) {
         this.method = requireNonNull(method, "method");
         this.url = requireNonNull(url, "url");
         this.headers = headers == null ? HttpHeaders.empty() : headers;
@@ -78,6 +84,7 @@ public record HttpRequest(
             requireNotBlank(credentialId, "credentialId");
         }
         this.credentialId = credentialId;
+        this.readOnly = readOnly;
         if (this.method.isBodyless() && !this.body.isAbsent()) {
             throw new IllegalArgumentException(this.method + " request must not have a body");
         }
@@ -101,9 +108,20 @@ public record HttpRequest(
     /**
      * Same as the canonical constructor, with the target as a {@link URI} and headers as a map.
      *
+     * @param method HTTP method
+     * @param uri absolute HTTP(S) URI
      * @param headers header names to values; {@code null} becomes empty
+     * @param body request body; {@code null} becomes absent
+     * @throws NullPointerException if {@code method} or {@code uri} is {@code null}, or a header name or value is
+     *     {@code null}
+     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL, a header name or value breaks the
+     *     request header rules, or a GET or HEAD request has a body
      */
-    public HttpRequest(final HttpMethod method, final URI uri, final Map<String, String> headers, final HttpBody body) {
+    public HttpRequest(
+            final HttpMethod method,
+            final URI uri,
+            final @Nullable Map<String, String> headers,
+            final @Nullable HttpBody body) {
         this(method, uri, HttpHeaders.of(headers), body);
     }
 
@@ -128,9 +146,9 @@ public record HttpRequest(
     /**
      * Key under which decorators keep per-credential state, such as a rate-limit block or a cached response. It is
      * never the credential itself. A request with a {@link #credentialId() credential identity} is keyed by that
-     * identity, with the prefix {@code id:}. One without is keyed by a keyed digest
-     * ({@link Digests#keyedSha256Hex(String)}) of its {@code Authorization} header value, with the prefix
-     * {@code auth:}. One with neither is keyed as {@code anonymous}. The prefixes keep the three forms apart.
+     * identity, with the prefix {@code id:}. One without is keyed by a keyed digest of its {@code Authorization} header
+     * value, with the prefix {@code auth:}. One with neither is keyed as {@code anonymous}. The prefixes keep the three
+     * forms apart.
      *
      * @return key of the credential this request is sent for
      */

@@ -94,7 +94,7 @@ class ConcurrencyUtilsTest {
     }
 
     @Test
-    void toInterruptedIo_shouldReturnExceptionWithMessageAndCause() {
+    void toInterruptedIo_shouldReturnExceptionWithMessageAndCause_whenCalled() {
         final InterruptedException interrupted = new InterruptedException("stop");
 
         try {
@@ -107,7 +107,7 @@ class ConcurrencyUtilsTest {
     }
 
     @Test
-    void toInterruptedIo_shouldRestoreInterruptFlag() {
+    void toInterruptedIo_shouldRestoreInterruptFlag_whenCalled() {
         final InterruptedException interrupted = new InterruptedException("stop");
 
         try {

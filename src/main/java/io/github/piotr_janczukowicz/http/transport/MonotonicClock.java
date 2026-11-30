@@ -46,9 +46,9 @@ final class MonotonicClock extends Clock {
     @Override
     public boolean equals(final @Nullable Object other) {
         return this == other
-                || other instanceof final MonotonicClock that
+                || (other instanceof final MonotonicClock that
                         && start.equals(that.start)
-                        && startNanos == that.startNanos;
+                        && startNanos == that.startNanos);
     }
 
     @Override

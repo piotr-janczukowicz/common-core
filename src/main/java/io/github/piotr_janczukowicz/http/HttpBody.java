@@ -186,7 +186,8 @@ public sealed interface HttpBody permits HttpBody.Absent, HttpBody.Bytes, HttpBo
 
         @Override
         public boolean equals(final @Nullable Object other) {
-            return this == other || other instanceof Bytes(final byte[] otherBytes) && Arrays.equals(bytes, otherBytes);
+            return this == other
+                    || (other instanceof Bytes(final byte[] otherBytes) && Arrays.equals(bytes, otherBytes));
         }
 
         @Override

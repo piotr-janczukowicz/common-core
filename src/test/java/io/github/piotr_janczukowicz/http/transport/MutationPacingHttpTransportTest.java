@@ -9,6 +9,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
+import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
 import io.github.piotr_janczukowicz.testsupport.MutableClock;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -22,10 +23,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,6 +41,13 @@ class MutationPacingHttpTransportTest {
     private static final Instant START = Instant.parse("2026-10-14T10:00:00Z");
     private static final HttpRequest POST_REQUEST = request(HttpMethod.POST);
     private static final HttpRequest GET_REQUEST = request(HttpMethod.GET);
+    private static final HttpRequest READ_ONLY_POST_REQUEST = new HttpRequest(
+            HttpMethod.POST,
+            ParsedUrl.of(URI.create("https://api.example.test/graphql")),
+            HttpHeaders.empty(),
+            null,
+            null,
+            true);
     private static final int CONCURRENT_CALLERS = 8;
     private static final int WAIT_SECONDS = 10;
 
@@ -56,6 +66,48 @@ class MutationPacingHttpTransportTest {
             softly.assertThat(sleeper.sleeps).isEmpty();
             softly.assertThat(delegate.calls()).isEqualTo(3);
         });
+    }
+
+    @Test
+    void execute_shouldNotWait_whenTheRequestIsReadOnly() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final ScriptedTransport delegate = ScriptedTransport.replying().withClock(clock);
+        final MutationPacingHttpTransport transport = paced(delegate.transport(), clock, sleeper);
+
+        transport.execute(READ_ONLY_POST_REQUEST);
+        transport.execute(READ_ONLY_POST_REQUEST);
+
+        assertSoftly(softly -> {
+            softly.assertThat(sleeper.sleeps).isEmpty();
+            softly.assertThat(delegate.calls()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void stream_shouldNotWait_whenTheRequestIsReadOnly() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final MutationPacingHttpTransport transport =
+                paced(ScriptedTransport.replying().withClock(clock).transport(), clock, sleeper);
+
+        transport.stream(READ_ONLY_POST_REQUEST);
+        transport.stream(READ_ONLY_POST_REQUEST);
+
+        assertThat(sleeper.sleeps).isEmpty();
+    }
+
+    @Test
+    void execute_shouldNotCountAReadOnlyRequestAsAStart_whenAMutationFollows() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final MutationPacingHttpTransport transport =
+                paced(ScriptedTransport.replying().withClock(clock).transport(), clock, sleeper);
+
+        transport.execute(READ_ONLY_POST_REQUEST);
+        transport.execute(POST_REQUEST);
+
+        assertThat(sleeper.sleeps).isEmpty();
     }
 
     @Test
@@ -228,6 +280,52 @@ class MutationPacingHttpTransportTest {
             softly.assertThat(thrown).isInstanceOf(NonRetryableIOException.class);
             softly.assertThat(delegate.calls()).isEqualTo(1);
         });
+    }
+
+    @Test
+    void execute_shouldFailQueuedCallersAtOnce_whenTransportClosedDuringAPause() throws Exception {
+        final MutableClock clock = new MutableClock(START);
+        final ScriptedTransport delegate = ScriptedTransport.replying().withClock(clock);
+        final CountDownLatch inPause = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final AtomicInteger pauses = new AtomicInteger();
+        final MutationPacingHttpTransport transport = paced(delegate.transport(), clock, duration -> {
+            pauses.incrementAndGet();
+            inPause.countDown();
+            try {
+                release.await(WAIT_SECONDS, TimeUnit.SECONDS);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        transport.execute(POST_REQUEST);
+        final ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            final Future<?> sleeping = executor.submit(() -> transport.execute(POST_REQUEST));
+            inPause.await(WAIT_SECONDS, TimeUnit.SECONDS);
+            final AtomicReference<Thread> queuedThread = new AtomicReference<>();
+            final Future<?> queued = executor.submit(() -> {
+                queuedThread.set(Thread.currentThread());
+                return transport.execute(POST_REQUEST);
+            });
+            while (queuedThread.get() == null || queuedThread.get().getState() != Thread.State.WAITING) {
+                Thread.onSpinWait();
+            }
+
+            transport.close();
+            release.countDown();
+
+            final Throwable pausedFailure = catchThrowable(() -> sleeping.get(WAIT_SECONDS, TimeUnit.SECONDS));
+            final Throwable queuedFailure = catchThrowable(() -> queued.get(WAIT_SECONDS, TimeUnit.SECONDS));
+            assertSoftly(softly -> {
+                softly.assertThat(pausedFailure.getCause()).isInstanceOf(NonRetryableIOException.class);
+                softly.assertThat(queuedFailure.getCause()).isInstanceOf(NonRetryableIOException.class);
+                softly.assertThat(pauses).hasValue(1);
+                softly.assertThat(delegate.calls()).isEqualTo(1);
+            });
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @ParameterizedTest

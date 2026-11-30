@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
+/** Copies of sets. */
 public final class SetUtils {
 
     private SetUtils() {

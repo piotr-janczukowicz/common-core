@@ -575,7 +575,8 @@ class RateLimitGateTest {
                 ParsedUrl.of(URI.create("https://api.example.test/user")),
                 HttpHeaders.of(AUTHORIZATION, authorization),
                 null,
-                credentialId);
+                credentialId,
+                false);
     }
 
     private static HttpRequest request(final String uri, final String authorization) {

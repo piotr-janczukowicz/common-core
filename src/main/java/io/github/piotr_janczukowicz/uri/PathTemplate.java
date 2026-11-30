@@ -81,10 +81,11 @@ public final class PathTemplate {
      * decoding {@code %2F} before it normalizes the path: a front end that does would read {@code ..%2Fx} as
      * {@code ../x}. Put a proxy that decodes it in front of the API at your own risk.
      *
-     * @param values one value per placeholder ({@link String}, {@link Integer}, or {@link Long})
+     * @param values one value per placeholder; the accepted types are {@link String}, {@link Integer} and {@link Long}
      * @return encoded path such as {@code /repos/example/hello-world}
      * @throws NullPointerException if a value is {@code null}
-     * @throws IllegalArgumentException if the value count, type, or segment is invalid (blank, {@code .}, {@code ..})
+     * @throws IllegalArgumentException if the value count is wrong, a value has another type, or a segment is invalid
+     *     (blank, {@code .}, {@code ..})
      */
     public String expand(final Object... values) {
         requireNonNull(values, "values");

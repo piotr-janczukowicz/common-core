@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class BoundedReadLimitExceptionTest {
 
     @Test
-    void limit_shouldReturnLimitPassedToConstructor() {
+    void limit_shouldReturnLimitPassedToConstructor_whenRead() {
         final BoundedReadLimitException exception = new BoundedReadLimitException(4096);
 
         final long limit = exception.limit();
@@ -16,7 +16,7 @@ class BoundedReadLimitExceptionTest {
     }
 
     @Test
-    void getMessage_shouldNameLimit() {
+    void getMessage_shouldNameLimit_whenRead() {
         final BoundedReadLimitException exception = new BoundedReadLimitException(4096);
 
         assertThat(exception).hasMessage("Stream exceeds the limit of 4096 bytes");

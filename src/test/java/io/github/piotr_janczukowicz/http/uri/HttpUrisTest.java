@@ -80,6 +80,36 @@ class HttpUrisTest {
                 .hasMessage("reference must resolve against the current request URI");
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://user:s3cret@api.example.test/v1/",
+                "https://api.example.test/v1/?token=s3cret",
+                "https://api.example.test/v1/#s3cret"
+            })
+    void withTrailingSlash_shouldThrowIllegalArgumentWithoutTheSecret_whenUriCarriesUserInfoQueryOrFragment(
+            final String uri) {
+        final URI uriValue = URI.create(uri);
+
+        final Throwable thrown = catchThrowable(() -> HttpUris.withTrailingSlash(uriValue, "baseUri"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("baseUri must not carry user info, a query or a fragment: https://api.example.test/v1/")
+                .message()
+                .doesNotContain("s3cret");
+    }
+
+    @Test
+    void withTrailingSlash_shouldThrowIllegalArgument_whenHostHasAnUnderscore() {
+        final Throwable thrown =
+                catchThrowable(() -> HttpUris.withTrailingSlash(URI.create("https://my_host.example/api"), "baseUri"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("baseUri must have a host that Java can parse");
+    }
+
     @Test
     void withTrailingSlash_shouldThrowNullPointer_whenUriNull() {
         final Throwable thrown = catchThrowable(() -> HttpUris.withTrailingSlash(null, "baseUri"));
@@ -634,5 +664,29 @@ class HttpUrisTest {
         final Throwable thrown = catchThrowable(() -> HttpUris.isHttpUrl(null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/a?b",
+                "/a#b",
+                "/a\\b",
+                "/a//b",
+                "/a%2Fb",
+                "/a%5cb",
+                "/a/./b",
+                "/a/../b",
+                "/a/%2e%2E/b",
+                "/a/%2E"
+            })
+    void isAmbiguousPath_shouldBeTrue_whenThePathCanBeReadDifferently(final String path) {
+        assertThat(HttpUris.isAmbiguousPath(path)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/a/b", "/a.b/..c", "/a/%20"})
+    void isAmbiguousPath_shouldBeFalse_whenThePathHasOneReading(final String path) {
+        assertThat(HttpUris.isAmbiguousPath(path)).isFalse();
     }
 }

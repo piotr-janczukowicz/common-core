@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class ParsedUrlAccessTest {
 
     @Test
-    void okHttpUrl_shouldExposeTheParsedUrl() {
+    void okHttpUrl_shouldExposeTheParsedUrl_whenTheUrlIsParsed() {
         final ParsedUrl url = ParsedUrl.of(URI.create("https://api.example.test/a?x=1"));
 
         assertThat(ParsedUrlAccess.okHttpUrl(url)).hasToString("https://api.example.test/a?x=1");

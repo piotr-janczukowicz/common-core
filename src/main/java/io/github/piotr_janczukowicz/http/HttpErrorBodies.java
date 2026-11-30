@@ -6,6 +6,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HttpErrorBodies {
 
+    /** Most characters of an error body that an exception keeps. */
     public static final int MAX_RAW_BODY_CHARS = 65_536;
 
     /**
@@ -22,6 +24,8 @@ public final class HttpErrorBodies {
      */
     public static final int ERROR_BODY_SCAN_BYTES = 8192;
 
+    private static final Pattern INVISIBLE_FORMATTING =
+            Pattern.compile("[\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]");
     private static final int MAX_MESSAGE_CHARS = 1024;
     private static final String TRUNCATION_MARKER = "... [truncated]";
 
@@ -41,6 +45,23 @@ public final class HttpErrorBodies {
             return text;
         }
         return StringUtils.limited(text, MAX_MESSAGE_CHARS) + TRUNCATION_MARKER;
+    }
+
+    /**
+     * {@code text} with every character that could forge a log line, an escape sequence or a reordered display replaced
+     * by a space: the ISO control characters, the Unicode line and paragraph separators, the zero-width and
+     * bidirectional marks and the byte order mark. For exception messages built from a response body.
+     *
+     * @param text text of a response body, or {@code null}
+     * @return the cleaned form of {@code text}, or {@code null} if {@code text} is {@code null}
+     */
+    public static @Nullable String scrubbed(final @Nullable String text) {
+        if (text == null) {
+            return null;
+        }
+        return INVISIBLE_FORMATTING
+                .matcher(StringUtils.replaceControlCharacters(text, ' '))
+                .replaceAll(" ");
     }
 
     /**

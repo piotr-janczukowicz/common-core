@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.piotr-janczukowicz</groupId>
     <artifactId>common-parent</artifactId>
-    <version>18</version>
+    <version>19</version>
     <relativePath/>
   </parent>
 
@@ -19,7 +19,7 @@
 
   <properties>
     <junit.parallel.enabled>true</junit.parallel.enabled>
-    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind</test.module.args>
+    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind --add-opens common.core/io.github.piotr_janczukowicz.testsupport.model=tools.jackson.databind --add-exports common.core/io.github.piotr_janczukowicz.webhook.internal=java.base</test.module.args>
   </properties>
 
   <dependencies>
@@ -39,11 +39,6 @@
       <scope>compile</scope>
     </dependency>
     <dependency>
-      <groupId>io.soabase.record-builder</groupId>
-      <artifactId>record-builder-core</artifactId>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
       <groupId>org.wiremock</groupId>
       <artifactId>wiremock</artifactId>
       <scope>test</scope>
@@ -51,6 +46,11 @@
     <dependency>
       <groupId>io.github.hakky54</groupId>
       <artifactId>logcaptor</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit6</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -77,6 +77,9 @@
                 <exclude>io/github/piotr_janczukowicz/test/http/*Test.class</exclude>
                 <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackHttpServerTest*.class</exclude>
                 <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackPortsTest*.class</exclude>
+                <exclude>io/github/piotr_janczukowicz/testsupport/client/ClientClosingTest*.class</exclude>
+                <exclude>io/github/piotr_janczukowicz/testsupport/client/WireOptionsTest*.class</exclude>
+                <exclude>io/github/piotr_janczukowicz/testsupport/webhook/WebhookHandlerFailureTest*.class</exclude>
               </excludes>
               <archive>
                 <manifestEntries>

@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
 
+    /** Largest page size that a list accepts. */
     public static final int MAX_PER_PAGE = 100;
 
     public PaginationConfiguration {
@@ -50,6 +51,7 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
         return new Builder();
     }
 
+    /** Collects the settings of a {@link PaginationConfiguration}. */
     public static final class Builder {
         private @Nullable Integer maxPages;
         private int perPage = 100;

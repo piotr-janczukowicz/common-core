@@ -34,7 +34,7 @@ class OptionalNullTest {
     }
 
     @Test
-    void ofNull_shouldReturnNullValue() {
+    void ofNull_shouldReturnNullValue_whenCalled() {
         final OptionalNull<String> wrapper = OptionalNull.ofNull();
 
         assertThat(wrapper.value()).isNull();

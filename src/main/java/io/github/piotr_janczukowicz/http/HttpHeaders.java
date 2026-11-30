@@ -7,7 +7,10 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.SET_COOKIE;
 import static io.github.piotr_janczukowicz.util.StringUtils.isBlank;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.DateTimeUtils;
 import io.github.piotr_janczukowicz.util.NumberUtils;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -116,7 +119,9 @@ public final class HttpHeaders {
      *     empty
      * @return response headers
      */
-    public static HttpHeaders ofLists(final @Nullable Map<@Nullable String, @Nullable List<@Nullable String>> headers) {
+    public static HttpHeaders ofLists(
+            final @Nullable Map<? extends @Nullable String, ? extends @Nullable List<? extends @Nullable String>>
+                            headers) {
         if (headers == null || headers.isEmpty()) {
             return EMPTY_RESPONSE;
         }
@@ -126,8 +131,12 @@ public final class HttpHeaders {
             if (isBlank(name) || name.startsWith(":") || headerValues == null) {
                 return;
             }
-            final List<String> present =
-                    headerValues.stream().filter(Objects::nonNull).toList();
+            final List<String> present = new ArrayList<>(headerValues.size());
+            for (final @Nullable String value : headerValues) {
+                if (value != null) {
+                    present.add(value);
+                }
+            }
             if (!present.isEmpty()) {
                 values.merge(name, String.join(", ", present), (first, second) -> first + ", " + second);
             }
@@ -188,6 +197,18 @@ public final class HttpHeaders {
      */
     public OptionalLong getLong(final String name) {
         return NumberUtils.parseLong(get(name).orElse(null));
+    }
+
+    /**
+     * Value for {@code name} as a Unix time in seconds, such as the reset time of a rate limit.
+     *
+     * @param name header name
+     * @return the instant, or empty if the header is absent, not a whole number, negative or later than the year 9999
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    public Optional<Instant> getEpochSecond(final String name) {
+        final OptionalLong seconds = getLong(name);
+        return seconds.isEmpty() ? Optional.empty() : DateTimeUtils.ofEpochSecond(seconds.getAsLong());
     }
 
     /**

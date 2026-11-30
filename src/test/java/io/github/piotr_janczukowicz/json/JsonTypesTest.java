@@ -177,7 +177,7 @@ class JsonTypesTest {
     }
 
     @Test
-    void listOf_shouldHaveNoOwnerType() {
+    void listOf_shouldHaveNoOwnerType_whenTheTypeIsDescribed() {
         final JsonType<List<String>> list = JsonTypes.listOf(String.class);
 
         final Type owner = ((ParameterizedType) list.javaType()).getOwnerType();
@@ -200,7 +200,7 @@ class JsonTypesTest {
     }
 
     @Test
-    void mapOf_shouldDescribeStringKeys() {
+    void mapOf_shouldDescribeStringKeys_whenTheTypeIsDescribed() {
         final JsonType<Map<String, Integer>> type = JsonTypes.mapOf(Integer.class);
 
         final String description = type.toString();

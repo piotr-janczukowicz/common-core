@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.http;
 
+/** The HTTP methods that a request can use. */
 public enum HttpMethod {
     GET,
     HEAD,

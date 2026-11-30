@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.pagination;
 
 import java.io.Serial;
 
+/** Thrown when a walk would read more pages than the configured limit. */
 public final class PaginationLimitExceededException extends PaginationException {
 
     @Serial

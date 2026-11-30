@@ -3,6 +3,7 @@ package io.github.piotr_janczukowicz.http;
 import java.io.IOException;
 import java.io.Serial;
 
+/** Thrown when a response body is larger than the configured limit. */
 public final class ResponseTooLargeException extends IOException {
 
     @Serial

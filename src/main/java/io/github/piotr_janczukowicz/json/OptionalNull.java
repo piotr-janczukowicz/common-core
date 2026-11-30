@@ -68,7 +68,8 @@ public final class OptionalNull<T> {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return this == other || other instanceof final OptionalNull<?> wrapper && Objects.equals(value, wrapper.value);
+        return this == other
+                || (other instanceof final OptionalNull<?> wrapper && Objects.equals(value, wrapper.value));
     }
 
     @Override

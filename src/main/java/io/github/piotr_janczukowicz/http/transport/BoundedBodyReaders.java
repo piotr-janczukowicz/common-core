@@ -45,6 +45,22 @@ final class BoundedBodyReaders {
         }
     }
 
+    /**
+     * Reads {@code in} until its end or until {@code maxBytes} bytes are read, whichever comes first; a longer stream
+     * is cut, not refused.
+     *
+     * @param in stream to read; not closed
+     * @param maxBytes most bytes returned; a negative value is treated as {@code 0}, and the value is capped at
+     *     {@link IoUtils#MAX_BUFFER_BYTES}
+     * @return the leading bytes of the stream
+     * @throws IOException if reading fails
+     * @throws NullPointerException if {@code in} is {@code null}
+     */
+    public static byte[] readAtMost(final InputStream in, final long maxBytes) throws IOException {
+        requireNonNull(in, "in");
+        return in.readNBytes((int) Math.min(Math.max(maxBytes, 0L), IoUtils.MAX_BUFFER_BYTES));
+    }
+
     private static ResponseTooLargeException toResponseTooLarge(final BoundedReadLimitException exceeded) {
         final ResponseTooLargeException tooLarge = new ResponseTooLargeException(exceeded.limit());
         tooLarge.initCause(exceeded);

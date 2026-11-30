@@ -13,6 +13,7 @@ import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import io.github.piotr_janczukowicz.test.http.RateLimitDetectors;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer;
 import io.github.piotr_janczukowicz.testsupport.IntegrationTest;
@@ -142,7 +143,7 @@ class RetryingHttpTransportIntegrationTest {
         final HttpTransport delegate = HttpTransports.create(HttpTransportConfiguration.builder()
                 .responseTimeout(Duration.ofSeconds(5))
                 .build());
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
+        try (final RetryingHttpTransport transport = TestRetrying.of(
                 delegate,
                 RetryConfiguration.builder()
                         .fullJitter(false)
@@ -155,7 +156,7 @@ class RetryingHttpTransportIntegrationTest {
         assertThat(sleptMillis.get()).isEqualTo(2000);
     }
 
-    private static RetryingHttpTransport newTransport(final RetryingHttpTransport.Sleeper sleeper) {
+    private static RetryingHttpTransport newTransport(final Sleeper sleeper) {
         final HttpTransport delegate = HttpTransports.create(HttpTransportConfiguration.builder()
                 .responseTimeout(Duration.ofSeconds(5))
                 .build());
@@ -165,7 +166,6 @@ class RetryingHttpTransportIntegrationTest {
                 .rateLimitJitter(Duration.ZERO)
                 .clockSkewMargin(Duration.ZERO)
                 .build();
-        return new RetryingHttpTransport(
-                delegate, configuration, RateLimitDetectors.resetHeader(), sleeper, Clock.systemUTC());
+        return TestRetrying.of(delegate, configuration, RateLimitDetectors.resetHeader(), sleeper, Clock.systemUTC());
     }
 }

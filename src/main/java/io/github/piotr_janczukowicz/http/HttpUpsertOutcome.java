@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.http;
 
+/** Whether a successful request created a resource or updated an existing one. */
 public enum HttpUpsertOutcome {
     CREATED,
     UPDATED;

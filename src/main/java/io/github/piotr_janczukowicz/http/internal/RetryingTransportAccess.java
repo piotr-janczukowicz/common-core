@@ -51,7 +51,7 @@ public final class RetryingTransportAccess {
             final HttpTransport delegate,
             final RetryConfiguration configuration,
             final RateLimitDetector detector,
-            final RetryingHttpTransport.Sleeper sleeper,
+            final Sleeper sleeper,
             final Clock clock,
             final RandomGenerator random) {
         if (FACTORY.get() == null) {
@@ -68,6 +68,7 @@ public final class RetryingTransportAccess {
         }
     }
 
+    /** Builds the retrying transport. */
     @FunctionalInterface
     public interface Factory {
 
@@ -86,7 +87,7 @@ public final class RetryingTransportAccess {
                 HttpTransport delegate,
                 RetryConfiguration configuration,
                 RateLimitDetector detector,
-                RetryingHttpTransport.Sleeper sleeper,
+                Sleeper sleeper,
                 Clock clock,
                 RandomGenerator random);
     }

@@ -114,4 +114,45 @@ class EncodingUtilsTest {
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("value must not be null");
     }
+
+    @Test
+    void decodeUtf8Strict_shouldReturnText_whenValid() {
+        final byte[] bytes = "héllo €".getBytes(StandardCharsets.UTF_8);
+
+        final var result = EncodingUtils.decodeUtf8Strict(bytes);
+
+        assertThat(result).contains("héllo €");
+    }
+
+    @Test
+    void decodeUtf8Strict_shouldReturnEmptyString_whenArrayEmpty() {
+        final var result = EncodingUtils.decodeUtf8Strict(new byte[0]);
+
+        assertThat(result).contains("");
+    }
+
+    @Test
+    void decodeUtf8Strict_shouldReturnEmpty_whenMalformed() {
+        final byte[] bytes = {(byte) 0xC3, (byte) 0x28};
+
+        final var result = EncodingUtils.decodeUtf8Strict(bytes);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void decodeUtf8Strict_shouldReturnEmpty_whenTruncatedSequence() {
+        final byte[] bytes = {'a', (byte) 0xE2, (byte) 0x82};
+
+        final var result = EncodingUtils.decodeUtf8Strict(bytes);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    void decodeUtf8Strict_shouldThrow_whenBytesNull() {
+        final Throwable thrown = catchThrowable(() -> EncodingUtils.decodeUtf8Strict(null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("bytes must not be null");
+    }
 }

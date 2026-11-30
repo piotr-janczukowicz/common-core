@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.http.client;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
-import io.github.piotr_janczukowicz.http.Digests;
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpRequest;
@@ -16,6 +15,9 @@ import io.github.piotr_janczukowicz.http.client.RedirectExecutor.StreamExchange;
 import io.github.piotr_janczukowicz.http.client.authentication.Authentication;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.http.client.internal.ClientBuilds;
+import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
+import io.github.piotr_janczukowicz.http.internal.Digests;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitGateHeaders;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
@@ -24,13 +26,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -58,6 +61,15 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(HttpClient.class);
     private static final String CALL = "call";
 
+    static {
+        ClientBuilds.registerOriginGuardSetter((builder, guard) -> {
+            builder.originGuard = guard;
+        });
+        ClientBuilds.registerCredentialHeadersSetter((builder, names) -> {
+            builder.credentialHeaders = names;
+        });
+    }
+
     private final HttpTransport transport;
     private final HttpClientConfiguration clientConfiguration;
     private final ParsedUrl baseUrl;
@@ -66,6 +78,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
     private final HttpErrorMapper errorMapper;
     private final RedirectPolicy redirectPolicy;
     private final AuthenticationProvider authenticationProvider;
+    private final Set<String> credentialHeaders;
     private final Consumer<HttpHeaders> responseHeadersObserver;
     private final @Nullable HttpCallObserver callObserver;
 
@@ -87,6 +100,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         this.redirectPolicy = settings.redirectPolicy();
         this.errorMapper = settings.errors();
         this.authenticationProvider = settings.auth();
+        this.credentialHeaders = settings.credentialHeaders();
         this.responseHeadersObserver = settings.responseHeadersObserver();
         this.callObserver = settings.callObserver();
         this.redirectExecutor = new RedirectExecutor(transport, this.redirectPolicy, this.errorMapper, this.baseUrl);
@@ -105,6 +119,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         return new Builder(transport, configuration);
     }
 
+    /**
+     * Closes the transport. Every later call fails with a
+     * {@link io.github.piotr_janczukowicz.http.NonRetryableIOException}, and a response body that {@code stream} handed
+     * out and nobody has closed is cancelled: reading it fails with an {@link IOException}. Closing twice does nothing.
+     */
     @Override
     public void close() {
         transport.close();
@@ -139,8 +158,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             observeFailure(sent, started, failure);
             throw failure;
         }
-        final AtomicReference<T> handled = new AtomicReference<>();
-        final AtomicBoolean isHandled = new AtomicBoolean();
+        @Nullable Handled<T> handled = null;
         try (HttpStreamResponse response = exchange.response()) {
             observeResponse(sent, started, response.statusCode(), response.headers());
             if (isObserved(call, exchange.isSanitized(), response.headers())) {
@@ -149,12 +167,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             if (!response.isSuccessful()) {
                 throw errorMapper.map(call.method(), response.bufferedResponse(), exchange.uri());
             }
-            handled.set(handler.handle(response));
-            isHandled.set(true);
-            return handled.get();
+            handled = new Handled<>(handler.handle(response));
+            return handled.result();
         } catch (final IOException failure) {
             // The handler has returned its result, so a failing close of the finished body does not undo it.
-            if (!isHandled.get()) {
+            if (handled == null) {
                 throw failure;
             }
             LOG.atDebug()
@@ -163,7 +180,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
                     .addArgument(sent.url()::describeSafe)
                     .addArgument(failure.getClass().getName())
                     .log();
-            return handled.get();
+            return handled.result();
         }
     }
 
@@ -385,35 +402,36 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
 
     private HttpRequest httpRequest(final HttpCall call) throws IOException {
         final ParsedUrl url = resolveUrl(call);
-        // A call that sets its own credentials, in Authorization or in the header the provider declares, is sent for
+        // A call that sets its own credentials, in Authorization, in the header the provider declares or in another
+        // credential header of the service, is sent for
         // another principal than the client's. The client's credentials are not asked for, because that could fetch a
         // token or fail. The request also must not share the identity of the client in the per-credential state of the
         // transports.
         final Authentication authentication = hasOwnCredentials(call) ? null : authentication();
         final HttpHeaders headers = buildHeaders(call.headers(), authentication);
         final String credentialId = authentication == null ? ownCredentialId(call) : authentication.identity();
-        return new HttpRequest(call.method(), url, headers, call.body(), credentialId);
+        return new HttpRequest(call.method(), url, headers, call.body(), credentialId, call.readOnly());
     }
 
     private boolean hasOwnCredentials(final HttpCall call) {
-        return call.headers().get(HttpHeaderNames.AUTHORIZATION).isPresent()
-                || call.headers()
-                        .get(authenticationProvider.credentialHeaderName())
-                        .isPresent();
+        return credentialHeaders.stream()
+                .anyMatch(name -> call.headers().get(name).isPresent());
     }
 
     // The key of a call that sets its own credentials in a header other than Authorization. HttpRequest keys the
     // others by a digest of their Authorization header; this one would otherwise be keyed "anonymous" and share the
     // per-credential state, such as cached responses and rate-limit blocks, of the requests that send no credentials.
     private @Nullable String ownCredentialId(final HttpCall call) {
-        final String name = authenticationProvider.credentialHeaderName();
-        if (HttpHeaderNames.AUTHORIZATION.equalsIgnoreCase(name)) {
-            return null;
+        final List<String> keyed = new ArrayList<>();
+        boolean isOtherPresent = false;
+        for (final String name : credentialHeaders) {
+            final Optional<String> value = call.headers().get(name);
+            if (value.isPresent()) {
+                isOtherPresent |= !HttpHeaderNames.AUTHORIZATION.equalsIgnoreCase(name);
+                keyed.add("header:" + name + ":" + Digests.keyedSha256Hex(value.get()));
+            }
         }
-        return call.headers()
-                .get(name)
-                .map(value -> "header:" + name.toLowerCase(Locale.ROOT) + ":" + Digests.keyedSha256Hex(value))
-                .orElse(null);
+        return isOtherPresent ? String.join("+", keyed) : null;
     }
 
     // A replayed response carries the headers of an earlier one, and a call with its own credentials reports the
@@ -469,10 +487,12 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         return authentication;
     }
 
+    /** Collects the settings of an {@link HttpClient}. */
     public static final class Builder {
         private final HttpTransport transport;
         private final HttpClientConfiguration configuration;
         private @Nullable HttpOriginGuard originGuard;
+        private @Nullable Set<String> credentialHeaders;
         private RedirectPolicy redirectPolicy = RedirectPolicy.defaults();
         private HttpErrorMapper errors = HttpException::from;
         private AuthenticationProvider auth = AuthenticationProviders.none();
@@ -482,17 +502,6 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         private Builder(final HttpTransport transport, final HttpClientConfiguration configuration) {
             this.transport = requireNonNull(transport, "transport");
             this.configuration = requireNonNull(configuration, "configuration");
-        }
-
-        /**
-         * Origin policy for resolved request URIs.
-         *
-         * @param originGuard decides which resolved request URIs may be sent; default accepts only the base origin
-         * @return this builder
-         */
-        public Builder originGuard(final HttpOriginGuard originGuard) {
-            this.originGuard = requireNonNull(originGuard, "originGuard");
-            return this;
         }
 
         /**
@@ -518,8 +527,8 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         }
 
         /**
-         * Authentication sent as the {@code Authorization} header over the default headers, so a default header cannot
-         * replace it.
+         * Authentication sent in the header its provider declares ({@code Authorization} for bearer and basic), over
+         * the default headers, so a default header cannot replace it.
          *
          * @param auth source of the authentication, read on every request
          * @return this builder
@@ -531,10 +540,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
 
         /**
          * Observes the headers of the final response of every call, before the status is judged, so it also sees error
-         * responses. A final response that came from another origin after a redirect, such as a download host, is not
-         * observed: its headers are not the API's to report. Nor is the response to a call that sets its own
-         * {@code Authorization} header, which belongs to another principal. Runs on the calling thread and must be
-         * quick and thread-safe; an exception it throws propagates to the caller of the request.
+         * responses. Three kinds of response are not observed, because their headers are not the client's own: a final
+         * response that came from another origin after a redirect, such as a download host; the response to a call that
+         * sets its own credentials in a credential header of the service, which belong to another principal; and a
+         * response that the rate-limit gate replayed from an earlier one. Runs on the calling thread and must be quick
+         * and thread-safe; an exception it throws propagates to the caller of the request.
          *
          * @param responseHeadersObserver called with the headers of each final response
          * @return this builder
@@ -570,6 +580,12 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             final HttpOriginGuard guard =
                     originGuard == null ? new HttpOriginGuard(configuration.baseUri()) : originGuard;
             final String credentialHeader = auth.credentialHeaderName();
+            final Set<String> credentialNames = new TreeSet<>();
+            credentialNames.add(HttpHeaderNames.AUTHORIZATION.toLowerCase(Locale.ROOT));
+            credentialNames.add(credentialHeader.toLowerCase(Locale.ROOT));
+            if (credentialHeaders != null) {
+                credentialNames.addAll(credentialHeaders);
+            }
             if (redirectPolicy.crossOriginHeaderNames().contains(credentialHeader.toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("redirectPolicy must not let " + credentialHeader
                         + ", the header of the credentials, leave the origin on a redirect");
@@ -581,6 +597,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
                     redirectPolicy,
                     errors,
                     auth,
+                    Collections.unmodifiableSet(credentialNames),
                     responseHeadersObserver,
                     callObserver);
         }
@@ -593,6 +610,9 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             RedirectPolicy redirectPolicy,
             HttpErrorMapper errors,
             AuthenticationProvider auth,
+            Set<String> credentialHeaders,
             Consumer<HttpHeaders> responseHeadersObserver,
             @Nullable HttpCallObserver callObserver) {}
+
+    private record Handled<T>(T result) {}
 }

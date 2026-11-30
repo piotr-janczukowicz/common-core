@@ -29,6 +29,7 @@ public record HttpProxy(
 
     private static final int MAX_PORT = 65_535;
 
+    /** The protocol used to reach the proxy. */
     public enum Type {
         HTTP,
         SOCKS

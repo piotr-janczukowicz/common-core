@@ -149,6 +149,19 @@ class HttpClientTest {
     }
 
     @Test
+    void stream_shouldReturnResult_whenTheHandlerReturnsNullAndClosingFails() throws IOException {
+        when(transport.stream(any()))
+                .thenReturn(HttpStreamResponse.streaming(
+                        HttpStatus.OK.code(), HttpHeaders.empty(), failingToClose(new IOException("close failed"))));
+
+        try (final HttpClient client = client()) {
+            final Void result = client.stream(HttpCall.get("/zip"), response -> null);
+
+            assertThat(result).isNull();
+        }
+    }
+
+    @Test
     void stream_shouldKeepHandlerFailureAndSuppressCloseFailure_whenBothFail() throws IOException {
         final IOException closeFailure = new IOException("close failed");
         final IllegalStateException handlerFailure = new IllegalStateException("handler failed");
@@ -465,20 +478,6 @@ class HttpClientTest {
     }
 
     @Test
-    void build_shouldAcceptOtherOrigin_whenOriginGuardIsGiven() throws IOException {
-        when(transport.execute(any())).thenReturn(new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null));
-        final HttpOriginGuard guard = new HttpOriginGuard(URI.create("https://other.example.test/"));
-        try (final HttpClient client =
-                HttpClient.builder(transport, config()).originGuard(guard).build()) {
-            final HttpCall call = HttpCall.of(HttpMethod.GET, URI.create("https://other.example.test/user"));
-
-            final HttpResponse response = client.execute(call);
-
-            assertThat(response.statusCode()).isEqualTo(HttpStatus.OK.code());
-        }
-    }
-
-    @Test
     void build_shouldLimitRedirects_whenRedirectPolicyIsGiven() throws IOException {
         when(transport.execute(any()))
                 .thenReturn(new HttpResponse(
@@ -542,5 +541,23 @@ class HttpClientTest {
                 softly.assertThat(thrown.getSuppressed()).containsExactly(closeFailure);
             });
         }
+    }
+
+    @Test
+    void execute_shouldSendAReadOnlyRequest_whenTheCallIsReadOnly() throws IOException {
+        when(transport.execute(any())).thenReturn(new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null));
+
+        try (final HttpClient client = client()) {
+            final HttpCall post = HttpCall.post("/graphql");
+            client.execute(new HttpCall(post.method(), post.target(), post.query(), post.headers(), post.body(), true));
+            client.execute(HttpCall.post("/graphql"));
+        }
+
+        final ArgumentCaptor<HttpRequest> sent = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(transport, times(2)).execute(sent.capture());
+        assertSoftly(softly -> {
+            softly.assertThat(sent.getAllValues().getFirst().readOnly()).isTrue();
+            softly.assertThat(sent.getAllValues().getLast().readOnly()).isFalse();
+        });
     }
 }

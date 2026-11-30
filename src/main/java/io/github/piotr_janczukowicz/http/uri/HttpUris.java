@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Checks, resolution and copying of URIs and queries. */
 public final class HttpUris {
 
     private static final Pattern URI_TEMPLATE = Pattern.compile("\\{[^}]*}");
@@ -112,15 +114,25 @@ public final class HttpUris {
     /**
      * {@code uri} with a trailing {@code /} on the path.
      *
-     * @param uri HTTP(S) base URI
+     * @param uri HTTP(S) base URI, without user info, query or fragment
      * @param name argument name for null / invalid failures
      * @return normalized URI
      * @throws NullPointerException if {@code uri} is null
-     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL
+     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL, has a host that {@link URI}
+     *     cannot parse (a name with an underscore), or carries user info, a query or a fragment; the message names the
+     *     URI without them
      */
     public static URI withTrailingSlash(final URI uri, final String name) {
         requireNonNull(uri, name);
         final HttpUrl url = requireHttpUrl(uri, name);
+        if (uri.getHost() == null) {
+            throw new IllegalArgumentException(name + " must have a host that Java can parse, which a name with an"
+                    + " underscore does not have: " + describeSafe(uri));
+        }
+        if (uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+            throw new IllegalArgumentException(
+                    name + " must not carry user info, a query or a fragment: " + describeSafe(uri));
+        }
         final String path = url.encodedPath();
         if (path.endsWith("/")) {
             return url.uri();
@@ -292,6 +304,27 @@ public final class HttpUris {
     }
 
     /**
+     * Whether {@code path} could be read differently by a client, a proxy and the server: it contains a query, a
+     * fragment, a backslash, an empty segment, a dot segment (also percent-encoded) or an encoded path separator.
+     *
+     * @param path absolute path to check
+     * @return {@code true} if the path is ambiguous and must be refused
+     * @throws NullPointerException if {@code path} is {@code null}
+     */
+    public static boolean isAmbiguousPath(final String path) {
+        final String lower = requireNonNull(path, PATH).toLowerCase(Locale.ROOT);
+        return lower.contains("?")
+                || lower.contains("#")
+                || lower.contains("\\")
+                || lower.contains("//")
+                || lower.contains("%2f")
+                || lower.contains("%5c")
+                || Arrays.stream(lower.split("/"))
+                        .map(segment -> segment.replace("%2e", "."))
+                        .anyMatch(segment -> ".".equals(segment) || "..".equals(segment));
+    }
+
+    /**
      * Names the origin of {@code uri} as {@code scheme://host:port}, in lower case, with the default port of the scheme
      * when the URI has none: 443 for {@code https}, 80 otherwise.
      *
@@ -330,7 +363,7 @@ public final class HttpUris {
      * @throws IllegalArgumentException if the path of the base does not end with {@code /}, or {@code path} does not
      *     resolve to an HTTP(S) URL
      */
-    public static HttpUrl resolveApiHttpUrl(
+    static HttpUrl resolveApiHttpUrl(
             final HttpUrl baseWithTrailingSlash, final String path, final Map<String, List<String>> query) {
         requireNonNull(path, PATH);
         if (!requireNonNull(baseWithTrailingSlash, BASE_URI).encodedPath().endsWith("/")) {

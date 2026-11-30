@@ -19,6 +19,15 @@ public class JsonDecodeException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     /**
+     * Creates an exception for a payload that is refused before it is decoded.
+     *
+     * @param message what could not be decoded, without the payload text
+     */
+    public JsonDecodeException(final String message) {
+        super(message);
+    }
+
+    /**
      * Creates an exception for an undecodable payload.
      *
      * @param message what could not be decoded, without the payload text

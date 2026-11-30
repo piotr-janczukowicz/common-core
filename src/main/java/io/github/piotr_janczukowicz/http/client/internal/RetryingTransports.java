@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.http.client.internal;
 
 import io.github.piotr_janczukowicz.http.internal.RetryingTransportAccess;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
@@ -35,7 +36,7 @@ public final class RetryingTransports {
             final HttpTransport delegate,
             final RetryConfiguration configuration,
             final RateLimitDetector detector,
-            final RetryingHttpTransport.Sleeper sleeper,
+            final Sleeper sleeper,
             final Clock clock) {
         return create(
                 delegate,
@@ -63,7 +64,7 @@ public final class RetryingTransports {
             final HttpTransport delegate,
             final RetryConfiguration configuration,
             final RateLimitDetector detector,
-            final RetryingHttpTransport.Sleeper sleeper,
+            final Sleeper sleeper,
             final Clock clock,
             final RandomGenerator random) {
         return RetryingTransportAccess.create(delegate, configuration, detector, sleeper, clock, random);

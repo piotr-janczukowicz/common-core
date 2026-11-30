@@ -283,6 +283,25 @@ class HttpResponseTest {
     }
 
     @Test
+    void status_shouldReturnTheStatus_whenTheCodeIsNamed() {
+        final HttpResponse response =
+                new HttpResponse(HttpStatus.NOT_FOUND.code(), HttpHeaders.empty(), HttpBody.absent());
+
+        final Optional<HttpStatus> status = response.status();
+
+        assertThat(status).contains(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void status_shouldReturnEmpty_whenTheCodeIsNotNamed() {
+        final HttpResponse response = new HttpResponse(418, HttpHeaders.empty(), HttpBody.absent());
+
+        final Optional<HttpStatus> status = response.status();
+
+        assertThat(status).isEmpty();
+    }
+
+    @Test
     void isSuccessful_shouldReturnTrue_whenStatusIs2xx() {
         final HttpResponse response = new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), HttpBody.absent());
 
