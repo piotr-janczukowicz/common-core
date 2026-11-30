@@ -622,8 +622,8 @@ public final class ValidationUtils {
      * @return {@code values}
      * @throws IllegalArgumentException if {@code values} has more than {@code max} elements
      */
-    public static <T extends Collection<?>> @Nullable T requireSizeAtMost(
-            @Nullable final T values, final int max, final String fieldName) {
+    public static <T extends @Nullable Collection<?>> T requireSizeAtMost(
+            final T values, final int max, final String fieldName) {
         if (values != null && values.size() > max) {
             throw invalid(fieldName, "must have at most " + max + ELEMENTS);
         }
@@ -638,13 +638,12 @@ public final class ValidationUtils {
      * @param map map to check, or {@code null}
      * @param max inclusive maximum size
      * @param fieldName name of the checked value, used in the exception message
-     * @param <K> key type
-     * @param <V> value type
+     * @param <M> map type
      * @return {@code map}
      * @throws IllegalArgumentException if {@code map} has more than {@code max} entries
      */
-    public static <K, V> @Nullable Map<K, V> requireSizeAtMost(
-            @Nullable final Map<K, V> map, final int max, final String fieldName) {
+    public static <M extends @Nullable Map<?, ?>> M requireSizeAtMost(
+            final M map, final int max, final String fieldName) {
         if (map != null && map.size() > max) {
             throw invalid(fieldName, "must have at most " + max + ENTRIES);
         }
@@ -663,8 +662,8 @@ public final class ValidationUtils {
      * @return {@code values}
      * @throws IllegalArgumentException if {@code values} has fewer than {@code min} elements
      */
-    public static <T extends Collection<?>> @Nullable T requireSizeAtLeast(
-            @Nullable final T values, final int min, final String fieldName) {
+    public static <T extends @Nullable Collection<?>> T requireSizeAtLeast(
+            final T values, final int min, final String fieldName) {
         if (values != null && values.size() < min) {
             throw invalid(fieldName, "must have at least " + min + ELEMENTS);
         }
@@ -679,13 +678,12 @@ public final class ValidationUtils {
      * @param map map to check, or {@code null}
      * @param min inclusive minimum size
      * @param fieldName name of the checked value, used in the exception message
-     * @param <K> key type
-     * @param <V> value type
+     * @param <M> map type
      * @return {@code map}
      * @throws IllegalArgumentException if {@code map} has fewer than {@code min} entries
      */
-    public static <K, V> @Nullable Map<K, V> requireSizeAtLeast(
-            @Nullable final Map<K, V> map, final int min, final String fieldName) {
+    public static <M extends @Nullable Map<?, ?>> M requireSizeAtLeast(
+            final M map, final int min, final String fieldName) {
         if (map != null && map.size() < min) {
             throw invalid(fieldName, "must have at least " + min + ENTRIES);
         }
@@ -704,8 +702,8 @@ public final class ValidationUtils {
      * @return {@code values}
      * @throws IllegalArgumentException if {@code values} does not have {@code size} elements
      */
-    public static <T extends Collection<?>> @Nullable T requireSizeExactly(
-            @Nullable final T values, final int size, final String fieldName) {
+    public static <T extends @Nullable Collection<?>> T requireSizeExactly(
+            final T values, final int size, final String fieldName) {
         if (values != null && values.size() != size) {
             throw invalid(fieldName, "must have exactly " + size + ELEMENTS);
         }
@@ -720,13 +718,12 @@ public final class ValidationUtils {
      * @param map map to check, or {@code null}
      * @param size required size
      * @param fieldName name of the checked value, used in the exception message
-     * @param <K> key type
-     * @param <V> value type
+     * @param <M> map type
      * @return {@code map}
      * @throws IllegalArgumentException if {@code map} does not have {@code size} entries
      */
-    public static <K, V> @Nullable Map<K, V> requireSizeExactly(
-            @Nullable final Map<K, V> map, final int size, final String fieldName) {
+    public static <M extends @Nullable Map<?, ?>> M requireSizeExactly(
+            final M map, final int size, final String fieldName) {
         if (map != null && map.size() != size) {
             throw invalid(fieldName, "must have exactly " + size + ENTRIES);
         }
@@ -746,8 +743,8 @@ public final class ValidationUtils {
      * @return {@code values}
      * @throws IllegalArgumentException if {@code min} is above {@code max}, or size is outside {@code min}..{@code max}
      */
-    public static <T extends Collection<?>> @Nullable T requireSizeBetween(
-            @Nullable final T values, final int min, final int max, final String fieldName) {
+    public static <T extends @Nullable Collection<?>> T requireSizeBetween(
+            final T values, final int min, final int max, final String fieldName) {
         if (values != null) {
             if (min > max) {
                 throw invertedBounds(fieldName, min, max);
@@ -769,13 +766,12 @@ public final class ValidationUtils {
      * @param min inclusive minimum size
      * @param max inclusive maximum size
      * @param fieldName name of the checked value, used in the exception message
-     * @param <K> key type
-     * @param <V> value type
+     * @param <M> map type
      * @return {@code map}
      * @throws IllegalArgumentException if {@code min} is above {@code max}, or size is outside {@code min}..{@code max}
      */
-    public static <K, V> @Nullable Map<K, V> requireSizeBetween(
-            @Nullable final Map<K, V> map, final int min, final int max, final String fieldName) {
+    public static <M extends @Nullable Map<?, ?>> M requireSizeBetween(
+            final M map, final int min, final int max, final String fieldName) {
         if (map != null) {
             if (min > max) {
                 throw invertedBounds(fieldName, min, max);
@@ -802,8 +798,7 @@ public final class ValidationUtils {
      * @return {@code values}
      * @throws IllegalArgumentException if {@code values} contains duplicates
      */
-    public static <T extends Collection<?>> @Nullable T requireUniqueItems(
-            @Nullable final T values, final String fieldName) {
+    public static <T extends @Nullable Collection<?>> T requireUniqueItems(final T values, final String fieldName) {
         if (values != null && values.size() > 1 && values.size() != new HashSet<>(values).size()) {
             throw invalid(fieldName, "must not contain duplicates");
         }
@@ -904,11 +899,12 @@ public final class ValidationUtils {
      * @param value string to check, or {@code null}
      * @param min inclusive minimum length
      * @param fieldName name of the checked value, used in the exception message
+     * @param <S> string type
      * @return {@code value}
      * @throws IllegalArgumentException if {@code value} is shorter than {@code min}
      */
-    public static @Nullable String requireMinLength(
-            @Nullable final String value, final int min, final String fieldName) {
+    public static <S extends @Nullable String> S requireMinLength(
+            final S value, final int min, final String fieldName) {
         if (value != null && value.length() < min) {
             throw invalid(fieldName, "must have length at least " + min);
         }

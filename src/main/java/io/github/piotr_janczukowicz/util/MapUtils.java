@@ -33,13 +33,14 @@ public final class MapUtils {
      * absent.
      *
      * @param values the map to copy, or {@code null}
-     * @param <K> key type
-     * @param <V> value type
+     * @param <K> key type, which may be nullable
+     * @param <V> value type, which may be nullable
      * @return an unmodifiable copy of {@code values} in its iteration order, or {@code null} if {@code values} is
      *     {@code null}
      */
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
-    public static <K, V> @Nullable Map<K, V> copyWithNullValues(@Nullable final Map<K, V> values) {
+    public static <K extends @Nullable Object, V extends @Nullable Object> @Nullable Map<K, V> copyWithNullValues(
+            @Nullable final Map<K, V> values) {
         if (values == null) {
             return null;
         }
