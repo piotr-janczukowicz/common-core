@@ -4,13 +4,14 @@ import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.json.jackson.JsonNodes;
 import java.util.List;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 final class PageReader {
 
     private PageReader() {}
 
-    static <R> Connection<R> read(
+    static <R extends @Nullable Object> Connection<R> read(
             final JsonNode connection, final FieldSelection recorded, final Function<Cursor, R> itemSelection) {
         final List<R> items = new MappingCursor(connection, recorded).list("nodes", itemSelection);
         final JsonNode pageInfo = requirePresent(connection, "pageInfo", recorded.path());

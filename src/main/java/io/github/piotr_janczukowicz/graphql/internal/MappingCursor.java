@@ -58,7 +58,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> @Nullable R object(
+    public <R extends @Nullable Object> @Nullable R object(
             final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         final FieldSelection recorded = requireRecorded(field);
         final JsonNode value = node.get(field);
@@ -69,7 +69,8 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> R requiredObject(final String field, final Function<Cursor, R> selection, final Argument... arguments) {
+    public <R extends @Nullable Object> R requiredObject(
+            final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         final R result = object(field, selection, arguments);
         if (result == null) {
             throw nullField(field);
@@ -78,7 +79,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> @Nullable R branch(final String typeName, final Function<Cursor, R> selection) {
+    public <R extends @Nullable Object> @Nullable R branch(final String typeName, final Function<Cursor, R> selection) {
         final FieldSelection fragment = requireRecorded(FieldSelection.fragmentName(typeName));
         if (!typeName.equals(node.path("__typename").asString(""))) {
             return null;
@@ -87,7 +88,8 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> List<R> list(final String field, final Function<Cursor, R> selection, final Argument... arguments) {
+    public <R extends @Nullable Object> List<R> list(
+            final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         final FieldSelection recorded = requireRecorded(field);
         final JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
@@ -103,7 +105,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> List<R> requiredList(
+    public <R extends @Nullable Object> List<R> requiredList(
             final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         requireRecorded(field);
         final JsonNode value = node.get(field);
@@ -114,7 +116,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> List<List<R>> nestedList(
+    public <R extends @Nullable Object> List<List<R>> nestedList(
             final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         final FieldSelection recorded = requireRecorded(field);
         final JsonNode value = node.get(field);
@@ -134,7 +136,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> List<List<R>> requiredNestedList(
+    public <R extends @Nullable Object> List<List<R>> requiredNestedList(
             final String field, final Function<Cursor, R> selection, final Argument... arguments) {
         requireRecorded(field);
         final JsonNode value = node.get(field);
@@ -145,7 +147,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> Connection<R> page(
+    public <R extends @Nullable Object> Connection<R> page(
             final String field, final Function<Cursor, R> itemSelection, final Argument... arguments) {
         final FieldSelection recorded = requireRecorded(field);
         final JsonNode connection = node.get(field);
@@ -156,7 +158,7 @@ final class MappingCursor implements Cursor {
     }
 
     @Override
-    public <R> Connection<R> requiredPage(
+    public <R extends @Nullable Object> Connection<R> requiredPage(
             final String field, final Function<Cursor, R> itemSelection, final Argument... arguments) {
         final FieldSelection recorded = requireRecorded(field);
         final JsonNode connection = node.get(field);

@@ -42,11 +42,11 @@ public final class Branches {
      * @param type the selector type of the concrete type to branch to
      * @param selection reads the fields of the fragment and builds the result
      * @param <S> the selector type of the concrete type
-     * @param <R> the result type of the selection
+     * @param <R extends @Nullable Object> the result type of the selection
      * @return the result, or {@code null} when the object in the response is another type
      * @throws IllegalArgumentException when {@code type} is not a possible type of {@code abstractType}
      */
-    public <S, R> @Nullable R on(
+    public <S, R extends @Nullable Object> @Nullable R on(
             final Cursor cursor, final Class<?> abstractType, final Class<S> type, final Function<S, R> selection) {
         requireNonNull(type, "type");
         requireNonNull(selection, "selection");

@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.graphql.internal;
 
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Turns a selection over a {@link Cursor} into a document by running it once with a recording cursor. The selection
@@ -15,12 +16,12 @@ public final class OperationPlanner {
      * Plans a query.
      *
      * @param selection reads the fields it needs through the cursor and builds the result
-     * @param <R> the result type
+     * @param <R extends @Nullable Object> the result type
      * @return the document and the mapping of the response
      * @throws IllegalArgumentException when the selection reads no field
      * @throws IllegalStateException when the same field is selected twice with different arguments
      */
-    public static <R> Planned<R> planQuery(final Function<Cursor, R> selection) {
+    public static <R extends @Nullable Object> Planned<R> planQuery(final Function<Cursor, R> selection) {
         return planOperation("query", selection);
     }
 
@@ -28,16 +29,17 @@ public final class OperationPlanner {
      * Plans a mutation.
      *
      * @param selection reads the fields it needs through the cursor and builds the result
-     * @param <R> the result type
+     * @param <R extends @Nullable Object> the result type
      * @return the document and the mapping of the response
      * @throws IllegalArgumentException when the selection reads no field
      * @throws IllegalStateException when the same field is selected twice with different arguments
      */
-    public static <R> Planned<R> planMutation(final Function<Cursor, R> selection) {
+    public static <R extends @Nullable Object> Planned<R> planMutation(final Function<Cursor, R> selection) {
         return planOperation("mutation", selection);
     }
 
-    private static <R> Planned<R> planOperation(final String operation, final Function<Cursor, R> selection) {
+    private static <R extends @Nullable Object> Planned<R> planOperation(
+            final String operation, final Function<Cursor, R> selection) {
         final FieldSelection root = FieldSelection.root(operation);
         selection.apply(new RecordingCursor(root));
         if (root.isEmpty()) {

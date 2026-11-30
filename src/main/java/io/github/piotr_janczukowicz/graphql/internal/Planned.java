@@ -1,15 +1,16 @@
 package io.github.piotr_janczukowicz.graphql.internal;
 
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
  * A planned operation, a query or a mutation: the document to send and the way to map the response into the caller's
  * type.
  *
- * @param <R> the caller's result type
+ * @param <R extends @Nullable Object> the caller's result type
  */
-public final class Planned<R> {
+public final class Planned<R extends @Nullable Object> {
 
     private final Function<Cursor, R> replay;
     private final FieldSelection root;

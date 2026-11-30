@@ -35,15 +35,16 @@ public final class PageWalk {
      * @param first the paging of the first page
      * @param maxPages the most pages to read, or {@code null} for no limit
      * @param fetch fetches one page
-     * @param <R> the item type
+     * @param <R extends @Nullable Object> the item type
      * @return the lazy stream; a failed request surfaces as {@link UncheckedIOException}
      */
-    public static <R> Stream<R> stream(final Paging first, final @Nullable Integer maxPages, final Fetch<R> fetch) {
+    public static <R extends @Nullable Object> Stream<R> stream(
+            final Paging first, final @Nullable Integer maxPages, final Fetch<R> fetch) {
         return StreamSupport.stream(new Items<>(first, maxPages, fetch), false);
     }
 
     @FunctionalInterface
-    public interface Fetch<R> {
+    public interface Fetch<R extends @Nullable Object> {
 
         /**
          * Fetches a page.
@@ -55,7 +56,7 @@ public final class PageWalk {
         Connection<R> fetch(Paging paging) throws IOException;
     }
 
-    private static final class Items<R> extends Spliterators.AbstractSpliterator<R> {
+    private static final class Items<R extends @Nullable Object> extends Spliterators.AbstractSpliterator<R> {
 
         private final @Nullable Integer maxPages;
         private final Fetch<R> fetch;

@@ -39,10 +39,10 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of the object and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the result, or {@code null} when the response has {@code null} for the object
      */
-    <R> @Nullable R object(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> @Nullable R object(String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads a non-null object field and maps its selection.
@@ -50,10 +50,10 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of the object and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the result
      */
-    <R> R requiredObject(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> R requiredObject(String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads the fragment {@code ... on Type} of an interface or union selection. The runtime selects {@code __typename}
@@ -61,10 +61,10 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      *
      * @param typeName the GraphQL name of the concrete type
      * @param selection reads the fields of the fragment and builds the result
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the result, or {@code null} when the object in the response is another type
      */
-    <R> @Nullable R branch(String typeName, Function<Cursor, R> selection);
+    <R extends @Nullable Object> @Nullable R branch(String typeName, Function<Cursor, R> selection);
 
     /**
      * Reads a nullable list of objects and maps the selection of each element. Elements that are {@code null} in the
@@ -73,10 +73,10 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of one element and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the results, an empty list when the response has {@code null} for the list
      */
-    <R> List<R> list(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> List<R> list(String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads a non-null list of objects and maps the selection of each element. Elements that are {@code null} in the
@@ -85,10 +85,11 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of one element and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the results
      */
-    <R> List<R> requiredList(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> List<R> requiredList(
+            String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads a nullable list of lists of objects and maps the selection of each element of each inner list. Inner lists
@@ -97,10 +98,11 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of one element and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the results by inner list, an empty list when the response has {@code null} for the list
      */
-    <R> List<List<R>> nestedList(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> List<List<R>> nestedList(
+            String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads a non-null list of lists of objects and maps the selection of each element of each inner list. Inner lists
@@ -109,10 +111,11 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field field name
      * @param selection reads the fields of one element and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the results by inner list
      */
-    <R> List<List<R>> requiredNestedList(String field, Function<Cursor, R> selection, Argument... arguments);
+    <R extends @Nullable Object> List<List<R>> requiredNestedList(
+            String field, Function<Cursor, R> selection, Argument... arguments);
 
     /**
      * Reads a nullable list of scalars or enums. Elements that are {@code null} in the response are skipped.
@@ -143,10 +146,11 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field connection field name
      * @param itemSelection reads the fields of one item and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the page, an empty page without next page when the response has {@code null} for the connection
      */
-    <R> Connection<R> page(String field, Function<Cursor, R> itemSelection, Argument... arguments);
+    <R extends @Nullable Object> Connection<R> page(
+            String field, Function<Cursor, R> itemSelection, Argument... arguments);
 
     /**
      * Reads a non-null connection as a page. The runtime selects {@code nodes} and {@code pageInfo { hasNextPage
@@ -155,8 +159,9 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      * @param field connection field name
      * @param itemSelection reads the fields of one item and builds the result
      * @param arguments field arguments
-     * @param <R> result type of the selection
+     * @param <R extends @Nullable Object> result type of the selection
      * @return the page
      */
-    <R> Connection<R> requiredPage(String field, Function<Cursor, R> itemSelection, Argument... arguments);
+    <R extends @Nullable Object> Connection<R> requiredPage(
+            String field, Function<Cursor, R> itemSelection, Argument... arguments);
 }
