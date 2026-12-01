@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -897,6 +898,39 @@ class ValidationUtilsTest {
         final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNoNullElements(values, fieldName));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("items must not be null");
+    }
+
+    @Test
+    void requireNoNullValues_shouldReturnValue_whenNoValueIsNull() {
+        final Map<String, String> map = Map.of("a", "b");
+        final String fieldName = "entries";
+
+        final Map<String, String> result = ValidationUtils.requireNoNullValues(map, fieldName);
+
+        assertThat(result).isSameAs(map);
+    }
+
+    @Test
+    void requireNoNullValues_shouldThrow_whenAValueIsNull() {
+        final Map<String, String> map = new HashMap<>();
+        map.put("a", null);
+        final String fieldName = "entries";
+
+        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNoNullValues(map, fieldName));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("entries must not contain null values");
+    }
+
+    @Test
+    void requireNoNullValues_shouldThrow_whenMapIsNull() {
+        final Map<String, String> map = null;
+        final String fieldName = "entries";
+
+        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNoNullValues(map, fieldName));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("entries must not be null");
     }
 
     @Test

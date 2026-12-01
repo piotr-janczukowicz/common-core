@@ -870,6 +870,30 @@ public final class ValidationUtils {
     }
 
     /**
+     * Requires {@code map} to contain no {@code null} value.
+     *
+     * <p>The values are visited one by one, so a map that rejects {@code containsValue(null)}, such as one made by
+     * {@link Map#of()}, is checked too.
+     *
+     * @param map map to check
+     * @param fieldName name of the checked value, used in the exception message
+     * @param <T> map type
+     * @return {@code map}
+     * @throws NullPointerException if {@code map} is {@code null}
+     * @throws IllegalArgumentException if {@code map} contains a {@code null} value
+     */
+    public static <T extends Map<?, ?>> T requireNoNullValues(final T map, final String fieldName) {
+        requireNonNull(map, fieldName);
+
+        for (final Object value : map.values()) {
+            if (value == null) {
+                throw invalid(fieldName, "must not contain null values");
+            }
+        }
+        return map;
+    }
+
+    /**
      * Requires {@code value} to have length at most {@code max}.
      *
      * <p>Length is {@link String#length()} (UTF-16 code units), not Unicode code points. The maximum is inclusive.
