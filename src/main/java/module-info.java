@@ -28,6 +28,9 @@ module common.core {
     exports io.github.piotr_janczukowicz.http.transport;
     exports io.github.piotr_janczukowicz.http.uri;
     exports io.github.piotr_janczukowicz.uri;
+    exports io.github.piotr_janczukowicz.webhook.internal to
+            io.github.piotr_janczukowicz.githubwebhook,
+            io.github.piotr_janczukowicz.gitlabwebhook;
 
     opens io.github.piotr_janczukowicz.json to
             tools.jackson.databind;

@@ -19,7 +19,7 @@
 
   <properties>
     <junit.parallel.enabled>true</junit.parallel.enabled>
-    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind</test.module.args>
+    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind --add-exports common.core/io.github.piotr_janczukowicz.webhook.internal=java.base</test.module.args>
   </properties>
 
   <dependencies>

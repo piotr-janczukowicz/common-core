@@ -1,0 +1,253 @@
+package io.github.piotr_janczukowicz.webhook.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
+import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Event;
+import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Opened;
+import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Ping;
+import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Unknown;
+import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.UnknownAction;
+import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import nl.altindag.log.LogCaptor;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.JsonPointer;
+import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+@UnitTest
+class WebhookDecodingTest {
+
+    private static final JsonMapper MAPPER = JsonMapper.builder(JsonFactory.builder()
+                    .streamReadConstraints(
+                            StreamReadConstraints.builder().maxNestingDepth(8).build())
+                    .build())
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
+    private static final Map<String, WebhookFamily<Event>> FAMILIES = Map.of(
+            "ping",
+            WebhookFamily.single(Ping.class),
+            "issues",
+            WebhookFamily.selected(
+                    JsonPointer.compile("/object/kind"), Map.of("opened", Opened.class), UnknownAction::new));
+    private static final WebhookVendor<Event> VENDOR =
+            new WebhookVendor<>(Unknown::new, Failed::new, LoggerFactory.getLogger(WebhookDecodingTest.class), "kind");
+
+    private final WebhookDecoding<Event> decoding = new WebhookDecoding<>(MAPPER, FAMILIES, VENDOR, 64);
+
+    static final class Failed extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        Failed(
+                final @Nullable String eventName,
+                final @Nullable String selectorValue,
+                final String reason,
+                final @Nullable Throwable cause) {
+            super(eventName + " (" + selectorValue + "): " + reason, cause);
+        }
+    }
+
+    private static byte[] bytes(final String json) {
+        return json.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void decode_shouldReadTheOneRecord_whenTheFamilyHasNoSelector() {
+        final byte[] body = bytes("{\"zen\":\"z\",\"extra\":1}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("ping", body);
+
+        assertSoftly(softly -> {
+            softly.assertThat(decoded.event()).isEqualTo(new Ping("z", null));
+            softly.assertThat(decoded.fallbackReason()).isNull();
+            softly.assertThat(decoded.payload()).containsEntry("extra", 1);
+        });
+    }
+
+    @Test
+    void decode_shouldReadTheRecordOfTheSelectorValue_whenTheValueIsKnown() {
+        final byte[] body = bytes("{\"object\":{\"kind\":\"opened\"},\"number\":3}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("issues", body);
+
+        assertThat(decoded.event()).isEqualTo(new Opened(3));
+    }
+
+    @Test
+    void decode_shouldGiveTheFamilysUnknownRecord_whenTheSelectorValueIsUnknownOrNotText() {
+        final byte[] future = bytes("{\"object\":{\"kind\":\"future\"}}");
+        final byte[] number = bytes("{\"object\":{\"kind\":7}}");
+
+        final Event unknown = decoding.decode("issues", future).event();
+        final Event missing = decoding.decode("issues", number).event();
+
+        assertSoftly(softly -> {
+            softly.assertThat(unknown)
+                    .isEqualTo(new UnknownAction("future", Map.of("object", Map.of("kind", "future"))));
+            softly.assertThat(missing).isEqualTo(new UnknownAction(null, Map.of("object", Map.of("kind", 7))));
+        });
+    }
+
+    @Test
+    void decode_shouldGiveTheUnknownEvent_whenTheHeaderIsUnknownOrMissing() {
+        final byte[] body = bytes("{\"a\":1}");
+
+        final Event unknown = decoding.decode("star", body).event();
+        final Event missing = decoding.decode(null, body).event();
+
+        assertSoftly(softly -> {
+            softly.assertThat(unknown).isEqualTo(new Unknown("star", Map.of("a", 1)));
+            softly.assertThat(missing).isEqualTo(new Unknown(null, Map.of("a", 1)));
+        });
+    }
+
+    @Test
+    void decode_shouldFallBackWithTheMissingProperty_whenARequiredPropertyIsMissing() {
+        final byte[] body = bytes("{\"hooks\":[]}");
+
+        final DecodedDelivery<Event> decoded;
+        try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
+            decoded = decoding.decode("ping", body);
+
+            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'ping' (kind 'null')", "zen");
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(decoded.event()).isEqualTo(new Unknown("ping", Map.of("hooks", List.of())));
+            softly.assertThat(decoded.fallbackReason())
+                    .contains("Missing required creator property")
+                    .contains("zen");
+        });
+    }
+
+    @Test
+    void decode_shouldFallBackWithTheTypeAndThePath_whenAListItemHasAValueOfAnotherType() {
+        final byte[] body = bytes("{\"zen\":\"z\",\"hooks\":[{\"id\":1},{\"id\":\"secret-value\"}]}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("ping", body);
+
+        assertThat(decoded.fallbackReason())
+                .isEqualTo("a value has the wrong type, expected Integer at hooks[1].id")
+                .doesNotContain("secret-value");
+    }
+
+    @Test
+    void decode_shouldFallBackToTheFamilysUnknownRecord_whenTheSelectedRecordCannotBeBuilt() {
+        final byte[] body = bytes("{\"object\":{\"kind\":\"opened\"},\"number\":-1}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("issues", body);
+
+        assertSoftly(softly -> {
+            softly.assertThat(decoded.event()).isInstanceOf(UnknownAction.class);
+            softly.assertThat(decoded.fallbackReason()).isEqualTo("a value cannot be read at the body");
+        });
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyIsEmpty() {
+        final byte[] body = new byte[0];
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("empty");
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyIsLargerThanTheLimit() {
+        final byte[] body = new byte[65];
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("larger than 64 bytes");
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyIsNotJson() {
+        final byte[] body = bytes("{not json");
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown)
+                .isInstanceOf(Failed.class)
+                .hasMessageContaining("not JSON")
+                .hasCauseInstanceOf(Exception.class);
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyRepeatsAKey() {
+        final byte[] body = bytes("{\"zen\":\"a\",\"zen\":\"b\"}");
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("repeats a key");
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyIsOverAJsonLimit() {
+        final byte[] body = bytes("[[[[[[[[[[[[1]]]]]]]]]]]]");
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("JSON limit");
+    }
+
+    @Test
+    void decode_shouldRefuse_whenTheBodyIsNotAnObject() {
+        final byte[] body = bytes("[1]");
+
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
+
+        assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("not a JSON object");
+    }
+
+    @Test
+    void decode_shouldRefuseNull_whenTheBodyIsNull() {
+        final Throwable thrown = catchThrowable(() -> decoding.decode("ping", null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("body");
+    }
+
+    @Test
+    void checkSize_shouldAcceptABodyAtTheLimit_whenItIsNotLarger() {
+        final byte[] body = new byte[64];
+
+        final Throwable thrown = catchThrowable(() -> decoding.checkSize("ping", body));
+
+        assertThat(thrown).isNull();
+    }
+
+    @Test
+    void constructor_shouldRefuse_whenTheLimitIsNotPositive() {
+        final Throwable thrown = catchThrowable(() -> new WebhookDecoding<>(MAPPER, FAMILIES, VENDOR, 0));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxBodyBytes");
+    }
+
+    @Test
+    void vendor_shouldRefuseNull_whenTheLogIsNull() {
+        final Throwable thrown =
+                catchThrowable(() -> new WebhookVendor<Event>(Unknown::new, Failed::new, null, "kind"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("log");
+    }
+
+    @Test
+    void decoded_shouldBuildThePayloadOnce_whenAskedTwice() {
+        final DecodedDelivery<Event> decoded = decoding.decode("ping", bytes("{\"zen\":\"z\"}"));
+
+        final Map<String, Object> first = decoded.payload();
+
+        assertThat(decoded.payload()).isSameAs(first);
+    }
+}
