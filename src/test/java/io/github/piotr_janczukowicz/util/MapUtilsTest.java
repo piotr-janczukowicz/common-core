@@ -7,6 +7,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class MapUtilsTest {
@@ -128,5 +129,15 @@ class MapUtilsTest {
         final Map<String, String> result = MapUtils.orEmpty(null);
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void orEmpty_shouldReturnTheSameInstance_whenValuesHoldNull() {
+        final Map<String, @Nullable String> values = new HashMap<>();
+        values.put("a", null);
+
+        final Map<String, @Nullable String> result = MapUtils.orEmpty(values);
+
+        assertThat(result).isSameAs(values);
     }
 }

@@ -85,10 +85,10 @@ public final class MapUtils {
      *
      * @param values the map, or {@code null}
      * @param <K> key type
-     * @param <V> value type
+     * @param <V> value type, which may be nullable
      * @return {@code values} itself, or an empty map if {@code values} is {@code null}
      */
-    public static <K, V> Map<K, V> orEmpty(@Nullable final Map<K, V> values) {
+    public static <K, V extends @Nullable Object> Map<K, V> orEmpty(@Nullable final Map<K, V> values) {
         if (values == null) {
             return Map.of();
         }
