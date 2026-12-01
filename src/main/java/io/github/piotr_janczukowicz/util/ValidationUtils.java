@@ -3,6 +3,7 @@ package io.github.piotr_janczukowicz.util;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -985,6 +986,22 @@ public final class ValidationUtils {
             checked.add(requireNotBlank(value, fieldName));
         }
         return List.copyOf(checked);
+    }
+
+    /**
+     * Requires {@code values} to be non-null with no blank element, and copies it.
+     *
+     * <p>An empty array passes. Behaves like {@link #requireNotBlankElements(Collection, String)} on the array's
+     * elements. The input is not changed.
+     *
+     * @param values strings to check
+     * @param fieldName name of the checked value, used in the exception message
+     * @return an unmodifiable copy of {@code values}, in array order
+     * @throws NullPointerException if {@code values} or one of its elements is {@code null}
+     * @throws IllegalArgumentException if an element is blank
+     */
+    public static List<String> requireNotBlankElements(final String[] values, final String fieldName) {
+        return requireNotBlankElements(Arrays.asList(requireNonNull(values, fieldName)), fieldName);
     }
 
     /**

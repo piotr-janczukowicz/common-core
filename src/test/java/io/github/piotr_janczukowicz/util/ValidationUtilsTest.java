@@ -1954,7 +1954,8 @@ class ValidationUtilsTest {
 
     @Test
     void requireNotBlankElements_shouldThrowNullPointerException_whenValuesIsNull() {
-        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNotBlankElements(null, "labels"));
+        final Throwable thrown =
+                catchThrowable(() -> ValidationUtils.requireNotBlankElements((List<String>) null, "labels"));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("labels must not be null");
     }
@@ -1971,6 +1972,52 @@ class ValidationUtilsTest {
     @Test
     void requireNotBlankElements_shouldThrowIllegalArgumentException_whenAnElementIsBlank() {
         final List<String> values = List.of("a", " ");
+
+        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNotBlankElements(values, "labels"));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessage("labels must not be blank");
+    }
+
+    @Test
+    void requireNotBlankElements_shouldReturnAnImmutableCopy_whenArrayElementsAreNotBlank() {
+        final String[] values = {"a", " b "};
+
+        final List<String> checked = ValidationUtils.requireNotBlankElements(values, "values");
+        values[0] = "changed";
+
+        assertSoftly(softly -> {
+            softly.assertThat(checked).containsExactly("a", " b ");
+            softly.assertThat(catchThrowable(() -> checked.add("d"))).isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    void requireNotBlankElements_shouldAcceptAnEmptyArray_whenValuesIsEmpty() {
+        final List<String> checked = ValidationUtils.requireNotBlankElements(new String[0], "values");
+
+        assertThat(checked).isEmpty();
+    }
+
+    @Test
+    void requireNotBlankElements_shouldThrowNullPointerException_whenArrayIsNull() {
+        final Throwable thrown =
+                catchThrowable(() -> ValidationUtils.requireNotBlankElements((String[]) null, "labels"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("labels must not be null");
+    }
+
+    @Test
+    void requireNotBlankElements_shouldThrowNullPointerException_whenAnArrayElementIsNull() {
+        final String[] values = {"a", null};
+
+        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNotBlankElements(values, "labels"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("labels must not be null");
+    }
+
+    @Test
+    void requireNotBlankElements_shouldThrowIllegalArgumentException_whenAnArrayElementIsBlank() {
+        final String[] values = {"a", " "};
 
         final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNotBlankElements(values, "labels"));
 
