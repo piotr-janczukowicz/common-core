@@ -5,7 +5,6 @@ module common.core {
     requires okio;
     requires org.slf4j;
     requires static org.jspecify;
-    requires static io.soabase.recordbuilder.core;
     requires static java.compiler;
 
     exports io.github.piotr_janczukowicz.annotation;

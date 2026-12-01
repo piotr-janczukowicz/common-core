@@ -11,7 +11,7 @@ Shared building blocks for the `io.github.piotr-janczukowicz` libraries and any 
 Jackson 3, in one artifact:
 
 - **Utilities**: fail-fast argument checks, blank-safe string helpers, enum lookup from wire strings, bounded stream reads,
-  ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@RecordBuilder`.
+  ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@Experimental` and `@Generated`.
 - **JSON**: a Jackson-free `JsonCodec` contract, an `OptionalNull` wrapper for PATCH-style payloads, Jackson adapters for
   union-shaped JSON, a module that reads collections as immutable ones, and a serializer that writes `5.0` as `5`.
 - **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types, and the
@@ -33,8 +33,8 @@ Jackson 3, in one artifact:
 Replace `LATEST_VERSION` with the version in the Maven Central badge at the top of this page, or with the newest entry on
 the [releases page](https://github.com/piotr-janczukowicz/common-core/releases).
 
-OkHttp, Jackson 3 (`tools.jackson`) and SLF4J come with it. `org.jspecify` and `record-builder-core` are `requires static` in
-the module descriptor: nothing needs them at run time except your own use of the `@RecordBuilder` annotation processor.
+OkHttp, Jackson 3 (`tools.jackson`) and SLF4J come with it. `org.jspecify` is `requires static` in the module descriptor:
+nothing needs it at run time.
 
 The test helpers are published as a test-jar: scripted transports and loopback servers for the HTTP stack, a mutable clock,
 the `@UnitTest` and `@IntegrationTest` tags:
@@ -74,7 +74,7 @@ JDK and the [JSpecify](https://jspecify.dev) nullness annotations.
 | [`LinkHeader`](src/main/java/io/github/piotr_janczukowicz/pagination/LinkHeader.java) | Finds the `rel="next"` relation of an HTTP `Link` header, the link to the next page |
 | [`PageWalkGuard`](src/main/java/io/github/piotr_janczukowicz/pagination/PageWalkGuard.java) | Refuses a next link that was already followed, so a server cannot walk the caller in circles |
 | [`PageQueries`](src/main/java/io/github/piotr_janczukowicz/pagination/PageQueries.java) | `boundPerPage` picks the page size within an endpoint maximum, and `withParameters` adds page parameters to a base query |
-| `@RecordBuilder` | Generates a `RecordNameBuilder` for an annotated record at compile time, marked as generated for JaCoCo |
+| [`@Generated`](src/main/java/io/github/piotr_janczukowicz/annotation/Generated.java) | Marks a type a code generator writes, in the class files: JaCoCo skips it, and NullAway can treat it as unannotated |
 
 ### Validate arguments
 
@@ -116,18 +116,6 @@ enum State {
 ```java
 byte[] body = IoUtils.readAllBounded(stream, 1_000_000); // BoundedReadLimitException past one million bytes
 ```
-
-### Generate a builder for a record
-
-```java
-@RecordBuilder
-public record Point(int x, int y) {}
-
-Point point = PointBuilder.builder().x(1).y(2).build();
-```
-
-This needs the `io.soabase.record-builder:record-builder-processor` annotation processor, which
-[`common-parent`](https://github.com/piotr-janczukowicz/common-parent) configures for you.
 
 ## JSON
 
