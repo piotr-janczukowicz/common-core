@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.json.jackson.module.immutable.ImmutableCollectionsModule;
 import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -45,7 +46,8 @@ public final class LeafType<T> {
 
     public static final LeafType<Object> PLAIN_JSON = new LeafType<>("JSON", "", LeafType::readJson);
 
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final JsonMapper MAPPER =
+            JsonMapper.builder().addModule(new ImmutableCollectionsModule()).build();
 
     private final String label;
     private final T placeholder;

@@ -12,6 +12,10 @@ import tools.jackson.databind.module.SimpleModule;
  * Jackson module that deserializes {@link List}, {@link Collection}, {@link Set}, and {@link Map} into unmodifiable
  * collections while keeping element types.
  *
+ * <p>Free-form values (declared {@code Object}, including the values of a {@code Map<String, Object>} and a root
+ * {@code Object}) are unmodifiable deeply: every JSON object becomes an unmodifiable map and every JSON array an
+ * unmodifiable list, at any depth, while decoding, with no copy afterwards.
+ *
  * <p>JSON {@code null} and absent properties stay {@code null}, so nullable fields keep their meaning. Null elements,
  * and map entries with a null value, are kept. Lists and maps keep the order of the JSON; the order of a set is
  * unspecified. This type does not hold collection data.

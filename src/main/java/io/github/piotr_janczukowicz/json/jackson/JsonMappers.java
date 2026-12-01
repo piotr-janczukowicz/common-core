@@ -38,8 +38,9 @@ public final class JsonMappers {
      * {@code null}; reads a value whose external type id property is missing as {@code null}, so a
      * sibling-discriminated union (Jackson's {@code EXTERNAL_PROPERTY}) accepts a body that has the discriminator but
      * not the value; reads a single value where an array is expected; converts a JSON number or boolean to a
-     * {@link String}, and a JSON string to a collection of one element; decodes collections as immutable ones; reads
-     * and writes {@link io.github.piotr_janczukowicz.json.OptionalNull} through {@link OptionalNullModule}; reads
+     * {@link String}, and a JSON string to a collection of one element; decodes collections as immutable ones, and
+     * free-form values (declared {@code Object}) as deeply immutable maps and lists; reads and writes
+     * {@link io.github.piotr_janczukowicz.json.OptionalNull} through {@link OptionalNullModule}; reads
      * {@link io.github.piotr_janczukowicz.json.ValueUnion} types through {@link ValueUnionModule}; reads and writes
      * {@link io.github.piotr_janczukowicz.json.EpochInstant} properties through it; and reads {@link Instant} values
      * with {@link FastInstantDeserializer}. Dates are written as text, not as timestamps, and a {@code double} or

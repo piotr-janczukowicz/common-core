@@ -100,6 +100,22 @@ class LeafTypeTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void plainJson_shouldReturnDeeplyUnmodifiableValues_whenTheValueIsAnObject() {
+        final Map<String, Object> value =
+                (Map<String, Object>) LeafType.PLAIN_JSON.read(MAPPER.readTree("{\"a\":[{\"b\":1}]}"));
+        final List<Object> list = (List<Object>) value.get("a");
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> value.put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> list.add(1))).isInstanceOf(UnsupportedOperationException.class);
+            softly.assertThat(catchThrowable(() -> ((Map<String, Object>) list.get(0)).put("x", 1)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
     void plainJson_shouldReadText_whenTheValueIsAString() {
         final Object value = LeafType.PLAIN_JSON.read(MAPPER.readTree("\"x\""));
 
