@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -484,5 +485,48 @@ class IoUtilsTest {
         private boolean isClosed() {
             return isClosed;
         }
+    }
+
+    @Test
+    void uncheckedIo_shouldReturnResult_whenActionSucceeds() {
+        final String result = IoUtils.uncheckedIo(() -> "value");
+
+        assertThat(result).isEqualTo("value");
+    }
+
+    @Test
+    void uncheckedIo_shouldReturnNull_whenActionReturnsNull() {
+        final Object result = IoUtils.uncheckedIo(() -> null);
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    void uncheckedIo_shouldWrapCause_whenActionThrowsIoException() {
+        final IOException cause = new IOException("boom");
+
+        final Throwable thrown = catchThrowable(() -> IoUtils.uncheckedIo(() -> {
+            throw cause;
+        }));
+
+        assertThat(thrown).isInstanceOf(UncheckedIOException.class).hasCause(cause);
+    }
+
+    @Test
+    void uncheckedIo_shouldPassThrough_whenActionThrowsUncheckedException() {
+        final IllegalStateException failure = new IllegalStateException("bad");
+
+        final Throwable thrown = catchThrowable(() -> IoUtils.uncheckedIo(() -> {
+            throw failure;
+        }));
+
+        assertThat(thrown).isSameAs(failure);
+    }
+
+    @Test
+    void uncheckedIo_shouldThrow_whenActionNull() {
+        final Throwable thrown = catchThrowable(() -> IoUtils.uncheckedIo(null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("action must not be null");
     }
 }
