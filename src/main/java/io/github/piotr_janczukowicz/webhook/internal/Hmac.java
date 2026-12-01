@@ -83,6 +83,7 @@ public final class Hmac {
     }
 
     // Decided once: a clone of a keyed Mac is a ready, independent Mac, so a call skips provider lookup and init.
+    @SuppressWarnings("ReturnValueIgnored") // The clone is discarded: only whether cloning throws matters.
     private static boolean isCloneable(final Mac mac) {
         try {
             mac.clone();

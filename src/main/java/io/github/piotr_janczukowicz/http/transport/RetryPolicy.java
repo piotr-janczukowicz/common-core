@@ -182,7 +182,7 @@ final class RetryPolicy {
         if (attempt >= attempts.maxIoAttempts()
                 || !retryable.retryIoExceptions()
                 || isNeverRetried(failure)
-                || isNotRetryableMethod(request.method()) && !isConnectFailure(failure)) {
+                || (isNotRetryableMethod(request.method()) && !isConnectFailure(failure))) {
             return Optional.empty();
         }
         return Optional.of(withJitter(backoffForAttempt(attempt)));
@@ -205,7 +205,7 @@ final class RetryPolicy {
                 || failure instanceof UnknownHostException
                 || isTlsValidationFailure(failure)
                 || isOkHttpCancellation(failure)
-                || failure instanceof InterruptedIOException && !(failure instanceof SocketTimeoutException);
+                || (failure instanceof InterruptedIOException && !(failure instanceof SocketTimeoutException));
     }
 
     /**

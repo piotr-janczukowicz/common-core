@@ -29,8 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -139,8 +137,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             observeFailure(sent, started, failure);
             throw failure;
         }
-        final AtomicReference<T> handled = new AtomicReference<>();
-        final AtomicBoolean isHandled = new AtomicBoolean();
+        @Nullable T handled = null;
         try (HttpStreamResponse response = exchange.response()) {
             observeResponse(sent, started, response.statusCode(), response.headers());
             if (isObserved(call, exchange.isSanitized(), response.headers())) {
@@ -149,12 +146,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             if (!response.isSuccessful()) {
                 throw errorMapper.map(call.method(), response.bufferedResponse(), exchange.uri());
             }
-            handled.set(handler.handle(response));
-            isHandled.set(true);
-            return handled.get();
+            handled = handler.handle(response);
+            return handled;
         } catch (final IOException failure) {
             // The handler has returned its result, so a failing close of the finished body does not undo it.
-            if (!isHandled.get()) {
+            if (handled == null) {
                 throw failure;
             }
             LOG.atDebug()
@@ -163,7 +159,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
                     .addArgument(sent.url()::describeSafe)
                     .addArgument(failure.getClass().getName())
                     .log();
-            return handled.get();
+            return handled;
         }
     }
 

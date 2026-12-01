@@ -80,9 +80,9 @@ final class PathSegments {
     private static boolean isUnreserved(final String segment) {
         for (int i = 0; i < segment.length(); i++) {
             final char c = segment.charAt(i);
-            final boolean isUnreservedChar = c >= 'a' && c <= 'z'
-                    || c >= 'A' && c <= 'Z'
-                    || c >= '0' && c <= '9'
+            final boolean isUnreservedChar = (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
                     || c == '-'
                     || c == '.'
                     || c == '_'

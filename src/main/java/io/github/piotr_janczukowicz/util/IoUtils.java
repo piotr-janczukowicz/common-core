@@ -177,7 +177,7 @@ public final class IoUtils {
         }
     }
 
-    @SuppressWarnings("PMD.CompareObjectsWithEquals") // A throwable cannot suppress itself; identity is the point.
+    @SuppressWarnings("ReferenceEquality") // A throwable cannot suppress itself; identity is the point.
     private static void suppress(final Throwable failure, final Exception closeFailure) {
         if (closeFailure != failure) {
             failure.addSuppressed(closeFailure);

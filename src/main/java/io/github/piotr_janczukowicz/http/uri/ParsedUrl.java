@@ -184,7 +184,7 @@ public final class ParsedUrl {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return this == other || other instanceof final ParsedUrl that && url.equals(that.url);
+        return this == other || (other instanceof final ParsedUrl that && url.equals(that.url));
     }
 
     @Override

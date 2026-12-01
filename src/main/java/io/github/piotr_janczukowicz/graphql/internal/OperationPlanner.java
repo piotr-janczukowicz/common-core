@@ -38,6 +38,7 @@ public final class OperationPlanner {
         return planOperation("mutation", selection);
     }
 
+    @SuppressWarnings("ReturnValueIgnored") // Only the fields the selection reads are recorded.
     private static <R extends @Nullable Object> Planned<R> planOperation(
             final String operation, final Function<Cursor, R> selection) {
         final FieldSelection root = FieldSelection.root(operation);

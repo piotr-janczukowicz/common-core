@@ -21,7 +21,7 @@ public final class JsonType<T> {
 
     @Override
     public boolean equals(final @Nullable Object other) {
-        return this == other || other instanceof final JsonType<?> that && javaType.equals(that.javaType);
+        return this == other || (other instanceof final JsonType<?> that && javaType.equals(that.javaType));
     }
 
     @Override

@@ -287,7 +287,7 @@ final class RedirectExecutor {
         for (final Map.Entry<String, String> entry : headers.asMap().entrySet()) {
             final String name = entry.getKey().toLowerCase(Locale.ROOT);
             if (policy.crossOriginHeaderNames().contains(name)
-                    || keepsBody && (name.equals(ENTITY_TYPE) || name.equals(ENTITY_ENCODING))) {
+                    || (keepsBody && (name.equals(ENTITY_TYPE) || name.equals(ENTITY_ENCODING)))) {
                 kept = kept.with(entry.getKey(), entry.getValue());
             }
         }
