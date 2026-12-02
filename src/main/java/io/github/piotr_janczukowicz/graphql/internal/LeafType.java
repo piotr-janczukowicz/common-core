@@ -45,8 +45,6 @@ public final class LeafType<T> {
     public static final LeafType<OffsetDateTime> OFFSET_DATE_TIME = new LeafType<>(
             "OffsetDateTime", Instant.EPOCH.atOffset(ZoneOffset.UTC), node -> OffsetDateTime.parse(node.asString()));
 
-    public static final LeafType<Object> PLAIN_JSON = new LeafType<>("JSON", "", LeafType::readJson);
-
     private static final JsonMapper MAPPER = JsonMapper.builder()
             .addModules(new ImmutableCollectionsModule(), new ValueUnionModule())
             .build();
@@ -148,10 +146,6 @@ public final class LeafType<T> {
             throw new IllegalArgumentException("not a Float");
         }
         return node.asDouble();
-    }
-
-    private static Object readJson(final JsonNode node) {
-        return MAPPER.treeToValue(node, Object.class);
     }
 
     private static <T> List<T> readList(final JsonNode node, final LeafType<T> item) {

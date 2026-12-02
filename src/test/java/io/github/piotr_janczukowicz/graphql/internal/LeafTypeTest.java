@@ -17,7 +17,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -108,36 +107,6 @@ class LeafTypeTest {
         final OffsetDateTime time = LeafType.OFFSET_DATE_TIME.read(MAPPER.readTree("\"2024-05-01T10:15:30+02:00\""));
 
         assertThat(time.getOffset()).isEqualTo(ZoneOffset.ofHours(2));
-    }
-
-    @Test
-    void plainJson_shouldReadPlainJavaValues_whenTheValueIsAnObject() {
-        final Object value = LeafType.PLAIN_JSON.read(MAPPER.readTree("{\"a\":[1,\"b\",true]}"));
-
-        assertThat(value).isEqualTo(Map.of("a", List.of(1, "b", true)));
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void plainJson_shouldReturnDeeplyUnmodifiableValues_whenTheValueIsAnObject() {
-        final Map<String, Object> value =
-                (Map<String, Object>) LeafType.PLAIN_JSON.read(MAPPER.readTree("{\"a\":[{\"b\":1}]}"));
-        final List<Object> list = (List<Object>) value.get("a");
-
-        assertSoftly(softly -> {
-            softly.assertThat(catchThrowable(() -> value.put("x", 1)))
-                    .isInstanceOf(UnsupportedOperationException.class);
-            softly.assertThat(catchThrowable(() -> list.add(1))).isInstanceOf(UnsupportedOperationException.class);
-            softly.assertThat(catchThrowable(() -> ((Map<String, Object>) list.get(0)).put("x", 1)))
-                    .isInstanceOf(UnsupportedOperationException.class);
-        });
-    }
-
-    @Test
-    void plainJson_shouldReadText_whenTheValueIsAString() {
-        final Object value = LeafType.PLAIN_JSON.read(MAPPER.readTree("\"x\""));
-
-        assertThat(value).isEqualTo("x");
     }
 
     @Test
@@ -245,7 +214,6 @@ class LeafTypeTest {
             softly.assertThat(LeafType.BIG_INTEGER.placeholder()).isEqualTo(BigInteger.ZERO);
             softly.assertThat(LeafType.OFFSET_DATE_TIME.placeholder())
                     .isEqualTo(Instant.EPOCH.atOffset(ZoneOffset.UTC));
-            softly.assertThat(LeafType.PLAIN_JSON.placeholder()).isEqualTo("");
             softly.assertThat(LeafType.listOf(LeafType.INT).placeholder()).isEqualTo(List.of());
         });
     }
