@@ -54,8 +54,8 @@ public final class Variables {
     }
 
     /**
-     * Adds a value as it is: a string, a number, a boolean, or a list of them. A list is stored as an unmodifiable
-     * copy.
+     * Adds a value as it is: a string, a number, a boolean, a value union, or a list of them. A list is stored as an
+     * unmodifiable copy.
      *
      * @param name the variable name
      * @param value the value, or {@code null} to leave it out

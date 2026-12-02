@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.graphql.Setting;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -21,6 +22,15 @@ import org.junit.jupiter.api.Test;
 class ArgumentTest {
 
     private static final Function<String, String> UPPER = text -> text.toUpperCase(Locale.ROOT);
+
+    @Test
+    void of_shouldKeepTheValue_whenItIsAValueUnion() {
+        final Argument one = Argument.of("setting", "Setting", new Setting.Text("a"));
+        final Argument many = Argument.of("settings", "[Setting!]", List.of(new Setting.Text("a")));
+
+        assertThat(one.value()).isEqualTo(new Setting.Text("a"));
+        assertThat(many.value()).isEqualTo(List.of(new Setting.Text("a")));
+    }
 
     @Test
     void of_shouldSendTheWireForm_whenTheValueHasAWireFunction() {

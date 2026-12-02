@@ -4,12 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+import io.github.piotr_janczukowicz.graphql.Setting;
+import io.github.piotr_janczukowicz.json.ValueUnion;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -21,6 +27,18 @@ class LeafTypeTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final LeafType<Level> LEVEL = LeafType.ofEnum(Level::of, Level.UNRECOGNIZED);
+
+    private static final LeafType<Setting> SETTING = LeafType.ofValueUnion(Setting.class, new Setting.Text(""));
+
+    @ValueUnion(flag = Switch.On.class)
+    sealed interface Switch {
+
+        record On(@JsonValue boolean value) implements Switch {
+            @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+            @SuppressWarnings("java:S1186")
+            public On {}
+        }
+    }
 
     enum Level {
         LOW,
@@ -161,6 +179,79 @@ class LeafTypeTest {
         final Throwable thrown = catchThrowable(() -> LeafType.of(null, 0, JsonNode::asInt));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("label");
+    }
+
+    @Test
+    void ofValueUnion_shouldReadTheBranchOfTheJsonKind_whenTheValueHasOne() {
+        assertSoftly(softly -> {
+            softly.assertThat(SETTING.read(MAPPER.readTree("\"1\""))).isEqualTo(new Setting.Text("1"));
+            softly.assertThat(SETTING.read(MAPPER.readTree("1"))).isEqualTo(new Setting.IntegerValue(1));
+            softly.assertThat(SETTING.read(MAPPER.readTree("1.10")))
+                    .isEqualTo(new Setting.DecimalValue(new BigDecimal("1.1")));
+            softly.assertThat(SETTING.read(MAPPER.readTree("12345678901234567890")))
+                    .isEqualTo(new Setting.DecimalValue(new BigDecimal("12345678901234567890")));
+            softly.assertThat(SETTING.read(MAPPER.readTree("[\"a\",\"b\"]")))
+                    .isEqualTo(new Setting.Texts(List.of("a", "b")));
+        });
+    }
+
+    @Test
+    void ofValueUnion_shouldKeepTheValue_whenNoBranchTakesItsJsonKind() {
+        assertSoftly(softly -> {
+            softly.assertThat(SETTING.read(MAPPER.readTree("true"))).isEqualTo(new Setting.Unknown(true));
+            softly.assertThat(SETTING.read(MAPPER.readTree("[1]"))).isEqualTo(new Setting.Unknown(List.of(1)));
+            softly.assertThat(SETTING.read(MAPPER.readTree("{\"a\":null}")))
+                    .isEqualTo(new Setting.Unknown(Collections.singletonMap("a", null)));
+        });
+    }
+
+    @Test
+    void ofValueUnion_shouldReadEveryElement_whenItIsTheItemOfAList() {
+        final List<Setting> settings = LeafType.listOf(SETTING).read(MAPPER.readTree("[\"a\",null,1]"));
+
+        assertThat(settings).containsExactly(new Setting.Text("a"), new Setting.IntegerValue(1));
+    }
+
+    @Test
+    void ofValueUnion_shouldNameTheTypeAndTheValue_whenTheValueIsRefused() {
+        final LeafType<Switch> type = LeafType.ofValueUnion(Switch.class, new Switch.On(true));
+        final JsonNode text = MAPPER.readTree("\"x\"");
+
+        final Throwable thrown = catchThrowable(() -> type.read(text));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessage("invalid Switch value: x");
+    }
+
+    @Test
+    void ofValueUnion_shouldRefuseTheValue_whenTheNumberHasNoDecimalForm() {
+        final JsonNode number = MAPPER.readTree("1e400");
+
+        final Throwable thrown = catchThrowable(() -> SETTING.read(number));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("invalid Setting value: ");
+    }
+
+    @Test
+    void ofValueUnion_shouldUseThePlaceholder_whenRecording() {
+        final Setting placeholder = SETTING.placeholder();
+
+        assertThat(placeholder).isEqualTo(new Setting.Text(""));
+    }
+
+    @Test
+    void ofValueUnion_shouldReject_whenAnArgumentIsNull() {
+        final Setting.Text placeholder = new Setting.Text("");
+
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> LeafType.ofValueUnion(null, placeholder)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("type");
+            softly.assertThat(catchThrowable(() -> LeafType.ofValueUnion(Setting.class, null)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("placeholder");
+        });
     }
 
     @Test

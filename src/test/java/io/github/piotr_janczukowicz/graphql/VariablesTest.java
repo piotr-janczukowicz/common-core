@@ -38,6 +38,25 @@ class VariablesTest {
     }
 
     @Test
+    void build_shouldKeepTheValue_whenItIsAValueUnion() {
+        final Variables variables = Variables.builder();
+
+        final Map<String, Object> built = variables
+                .value("one", new Setting.Text("a"))
+                .value("many", List.of(new Setting.IntegerValue(1)))
+                .clearable("cleared", OptionalNull.<Setting>ofNull())
+                .clearable("set", OptionalNull.<Setting>of(new Setting.Texts(List.of("b"))))
+                .build();
+
+        assertThat(built)
+                .containsExactly(
+                        entry("one", new Setting.Text("a")),
+                        entry("many", List.of(new Setting.IntegerValue(1))),
+                        entry("cleared", null),
+                        entry("set", new Setting.Texts(List.of("b"))));
+    }
+
+    @Test
     void build_shouldKeepTheJsonTypesInTheOrderOfTheCalls_whenEveryKindIsAdded() {
         final Variables variables = Variables.builder();
 

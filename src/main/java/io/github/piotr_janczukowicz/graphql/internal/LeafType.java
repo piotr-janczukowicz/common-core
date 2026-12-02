@@ -2,7 +2,9 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.json.ValueUnion;
 import io.github.piotr_janczukowicz.json.jackson.module.immutable.ImmutableCollectionsModule;
+import io.github.piotr_janczukowicz.json.jackson.module.valueunion.ValueUnionModule;
 import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -46,8 +48,9 @@ public final class LeafType<T> {
 
     public static final LeafType<Object> PLAIN_JSON = new LeafType<>("JSON", "", LeafType::readJson);
 
-    private static final JsonMapper MAPPER =
-            JsonMapper.builder().addModule(new ImmutableCollectionsModule()).build();
+    private static final JsonMapper MAPPER = JsonMapper.builder()
+            .addModules(new ImmutableCollectionsModule(), new ValueUnionModule())
+            .build();
 
     private final String label;
     private final T placeholder;
@@ -87,6 +90,23 @@ public final class LeafType<T> {
     public static <E extends Enum<E>> LeafType<E> ofEnum(final Function<String, E> of, final E placeholder) {
         return new LeafType<>(
                 placeholder.getDeclaringClass().getSimpleName(), placeholder, node -> of.apply(node.asString()));
+    }
+
+    /**
+     * Creates the reader of a value union (a type annotated with {@link ValueUnion}), which reads a value by its JSON
+     * kind.
+     *
+     * @param type the value union; its simple name names the type in the message of a value that cannot be read
+     * @param placeholder the value the recording pass returns
+     * @param <T> the value union
+     * @return the scalar type
+     */
+    public static <T> LeafType<T> ofValueUnion(final Class<T> type, final T placeholder) {
+        requireNonNull(type, "type");
+        return new LeafType<>(
+                type.getSimpleName(),
+                requireNonNull(placeholder, "placeholder"),
+                node -> MAPPER.treeToValue(node, type));
     }
 
     /**

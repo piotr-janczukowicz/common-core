@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.graphql.Setting;
 import io.github.piotr_janczukowicz.graphql.Upload;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -46,6 +47,17 @@ class MultipartRequestTest {
                 MultipartRequest.hasUploads(new QueryDocument(QUERY, Map.of("input", Map.of("title", "x"))));
 
         assertThat(found).isFalse();
+    }
+
+    @Test
+    void toForm_shouldWriteTheJsonOfAValueUnion_whenAVariableHoldsOne() {
+        final Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("settings", List.of(new Setting.Text("a"), new Setting.Texts(List.of("b"))));
+        variables.put("file", Upload.of("a.txt", "text/plain", new byte[] {'A'}));
+
+        final String body = body(MultipartRequest.toForm(new QueryDocument(QUERY, variables)));
+
+        assertThat(body).contains("\"variables\":{\"settings\":[\"a\",[\"b\"]],\"file\":null}");
     }
 
     @Test

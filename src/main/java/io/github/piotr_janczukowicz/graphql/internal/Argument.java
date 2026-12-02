@@ -28,8 +28,8 @@ public record Argument(
 
     /**
      * Creates an argument and converts its value to the wire form: dates, times and big integers become text, a
-     * collection is converted element by element, and any other value (text, a number, a JSON value, an upload) is sent
-     * as it is.
+     * collection is converted element by element, and any other value (text, a number, a JSON value, a value union, an
+     * upload) is sent as it is.
      *
      * @param name argument name, as in the schema
      * @param graphqlType GraphQL type of the argument
