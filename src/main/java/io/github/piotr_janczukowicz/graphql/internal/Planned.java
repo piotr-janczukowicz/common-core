@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
  * A planned operation, a query or a mutation: the document to send and the way to map the response into the caller's
  * type.
  *
- * @param <R extends @Nullable Object> the caller's result type
+ * @param <R> the caller's result type
  */
 public final class Planned<R extends @Nullable Object> {
 

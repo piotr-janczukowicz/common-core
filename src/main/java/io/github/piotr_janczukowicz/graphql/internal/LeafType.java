@@ -90,7 +90,8 @@ public final class LeafType<T> {
     }
 
     /**
-     * The reader of a list of values, each read by {@code item}: the item type of a list of lists.
+     * The reader of a list of values, each read by {@code item}: the item type of a list of lists. Elements that are
+     * {@code null} in the response are skipped.
      *
      * @param item reads one element
      * @param <T> Java type of an element
@@ -154,6 +155,9 @@ public final class LeafType<T> {
         if (!node.isArray()) {
             throw new IllegalArgumentException("not a list");
         }
-        return node.valueStream().map(item::read).toList();
+        return node.valueStream()
+                .filter(element -> !element.isNull())
+                .map(item::read)
+                .toList();
     }
 }

@@ -35,7 +35,7 @@ public final class PageWalk {
      * @param first the paging of the first page
      * @param maxPages the most pages to read, or {@code null} for no limit
      * @param fetch fetches one page
-     * @param <R extends @Nullable Object> the item type
+     * @param <R> the item type
      * @return the lazy stream; a failed request surfaces as {@link UncheckedIOException}
      */
     public static <R extends @Nullable Object> Stream<R> stream(

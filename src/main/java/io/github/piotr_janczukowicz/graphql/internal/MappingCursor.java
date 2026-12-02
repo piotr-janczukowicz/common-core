@@ -71,11 +71,12 @@ final class MappingCursor implements Cursor {
     @Override
     public <R extends @Nullable Object> R requiredObject(
             final String field, final Function<Cursor, R> selection, final Argument... arguments) {
-        final R result = object(field, selection, arguments);
-        if (result == null) {
+        final FieldSelection recorded = requireRecorded(field);
+        final JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
             throw nullField(field);
         }
-        return result;
+        return selection.apply(new MappingCursor(value, recorded));
     }
 
     @Override

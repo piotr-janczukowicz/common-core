@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  *     see; an item can still be {@code null} when the caller's own selection returns {@code null} for it
  * @param hasNext whether more items follow this page
  * @param endCursor the cursor of the last item of this page, to continue after it; {@code null} when there is none
- * @param <R extends @Nullable Object> the item type the caller's selection builds
+ * @param <R> the item type the caller's selection builds
  */
 public record Connection<R extends @Nullable Object>(
         List<R> items, boolean hasNext, @Nullable String endCursor) {

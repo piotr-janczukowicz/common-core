@@ -10,6 +10,7 @@ import java.time.DateTimeException;
 import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -23,6 +24,7 @@ class MappingCursorTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Function<Cursor, String> ID = child -> child.requiredScalar("id", LeafType.STRING);
+    private static final Function<Cursor, @Nullable String> NAME = child -> child.scalar("name", LeafType.STRING);
 
     private static FieldSelection recordedList() {
         final FieldSelection root = FieldSelection.root("query");
@@ -454,6 +456,42 @@ class MappingCursorTest {
         final String id = cursor.object("item", ID);
 
         assertThat(id).isEqualTo("a");
+    }
+
+    private static MappingCursor requiredObjectCursor(final String json) {
+        final FieldSelection root = FieldSelection.root("query");
+        new RecordingCursor(root).requiredObject("item", NAME);
+        return new MappingCursor(MAPPER.readTree(json), root);
+    }
+
+    @Test
+    void requiredObject_shouldReturnNull_whenTheSelectionReturnsNull() {
+        final MappingCursor cursor = requiredObjectCursor("{\"item\":{\"name\":null}}");
+
+        final String name = cursor.requiredObject("item", NAME);
+
+        assertThat(name).isNull();
+    }
+
+    @Test
+    void requiredObject_shouldMapTheSelection_whenTheObjectIsPresent() {
+        final MappingCursor cursor = requiredObjectCursor("{\"item\":{\"name\":\"a\"}}");
+
+        final String name = cursor.requiredObject("item", NAME);
+
+        assertThat(name).isEqualTo("a");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"item\":null}"})
+    void requiredObject_shouldFail_whenTheObjectIsNullOrMissing(final String json) {
+        final MappingCursor cursor = requiredObjectCursor(json);
+
+        final Throwable thrown = catchThrowable(() -> cursor.requiredObject("item", NAME));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("non-null field query.item is null in the response");
     }
 
     @Test

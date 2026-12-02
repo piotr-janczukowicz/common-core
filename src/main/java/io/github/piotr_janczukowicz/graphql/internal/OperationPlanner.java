@@ -16,7 +16,7 @@ public final class OperationPlanner {
      * Plans a query.
      *
      * @param selection reads the fields it needs through the cursor and builds the result
-     * @param <R extends @Nullable Object> the result type
+     * @param <R> the result type
      * @return the document and the mapping of the response
      * @throws IllegalArgumentException when the selection reads no field
      * @throws IllegalStateException when the same field is selected twice with different arguments
@@ -29,7 +29,7 @@ public final class OperationPlanner {
      * Plans a mutation.
      *
      * @param selection reads the fields it needs through the cursor and builds the result
-     * @param <R extends @Nullable Object> the result type
+     * @param <R> the result type
      * @return the document and the mapping of the response
      * @throws IllegalArgumentException when the selection reads no field
      * @throws IllegalStateException when the same field is selected twice with different arguments

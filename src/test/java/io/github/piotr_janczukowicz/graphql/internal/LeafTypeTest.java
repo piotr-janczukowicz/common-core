@@ -130,6 +130,13 @@ class LeafTypeTest {
     }
 
     @Test
+    void listOf_shouldSkipNullElements_whenTheArrayHasNulls() {
+        final List<Integer> values = LeafType.listOf(LeafType.INT).read(MAPPER.readTree("[1,null,2]"));
+
+        assertThat(values).containsExactly(1, 2);
+    }
+
+    @Test
     void listOf_shouldFail_whenTheValueIsNotAnArray() {
         final LeafType<List<Integer>> list = LeafType.listOf(LeafType.INT);
         final JsonNode number = MAPPER.readTree("1");
