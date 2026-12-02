@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.JacksonModule;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
 
@@ -66,13 +67,23 @@ class JsonMappersTest {
     }
 
     @Test
-    void defaults_shouldBindMissingPrimitiveToZero_whenPropertyAbsent() {
+    void defaults_shouldRefuse_whenAPrimitiveComponentIsMissing() {
         final JsonMapper mapper = JsonMappers.snakeCase().build();
         record Id(long id) {}
 
+        final Throwable thrown = catchThrowable(() -> mapper.readValue("{}", Id.class));
+
+        assertThat(thrown).isInstanceOf(MismatchedInputException.class).hasMessageContaining("'id'");
+    }
+
+    @Test
+    void defaults_shouldReadNull_whenABoxedComponentIsMissing() {
+        final JsonMapper mapper = JsonMappers.snakeCase().build();
+        record Id(@Nullable Long id) {}
+
         final Id decoded = mapper.readValue("{}", Id.class);
 
-        assertThat(decoded.id()).isZero();
+        assertThat(decoded.id()).isNull();
     }
 
     @Test
