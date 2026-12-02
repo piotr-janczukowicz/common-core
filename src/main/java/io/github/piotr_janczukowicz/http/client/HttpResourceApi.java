@@ -3,17 +3,32 @@ package io.github.piotr_janczukowicz.http.client;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.HttpMethod;
+import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.uri.PathTemplate;
+import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.Charset;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * Shared helpers for REST resource APIs: the {@link HttpCall} for each verb of a path template. Sending and decoding is
- * done by an {@link AbstractHttpCaller}, and JSON encoding by {@link AbstractHttpCaller#json(HttpCall, Object)}.
+ * Shared helpers for REST resource APIs: the {@link HttpCall} for each verb of a path template, and the answers that
+ * are text. Sending and JSON decoding is done by an {@link AbstractHttpCaller}, and JSON encoding by
+ * {@link AbstractHttpCaller#json(HttpCall, Object)}.
  */
 public abstract class HttpResourceApi {
 
-    protected HttpResourceApi() {
-        // Nothing to initialise: calls are created per request.
+    private final AbstractHttpCaller textCaller;
+
+    /**
+     * Resource API that reads its text answers through {@code caller}.
+     *
+     * @param caller sends the calls of this resource
+     * @throws NullPointerException if {@code caller} is {@code null}
+     */
+    protected HttpResourceApi(final AbstractHttpCaller caller) {
+        this.textCaller = requireNonNull(caller, "caller");
     }
 
     /**
@@ -90,5 +105,40 @@ public abstract class HttpResourceApi {
      */
     protected HttpCall delete(final PathTemplate path, final Object... values) {
         return HttpCall.delete(path.expand(values));
+    }
+
+    /**
+     * Sends {@code call} and returns the body of the answer as text, decoded with the charset of its content type
+     * (UTF-8 when it names none). Bytes that are not valid in that charset become replacement characters. A successful
+     * answer without a body is an empty string.
+     *
+     * @param call the call to send
+     * @return the text of the body
+     * @throws IOException if the transport fails
+     * @throws NullPointerException if {@code call} is {@code null}
+     */
+    protected final String fetchText(final HttpCall call) throws IOException {
+        return text(textCaller.send(requireNonNull(call, "call")));
+    }
+
+    /**
+     * Sends {@code call}, which names its own {@code Accept}, and returns the body of the answer as text, decoded as
+     * {@link #fetchText(HttpCall)} does.
+     *
+     * @param call the call to send
+     * @return the text of the body, {@code ""} when a successful answer has no body, or an empty {@link Optional} on
+     *     HTTP 404
+     * @throws IOException if the transport fails
+     * @throws NullPointerException if {@code call} is {@code null}
+     */
+    protected final Optional<String> findText(final HttpCall call) throws IOException {
+        final HttpResponse response =
+                textCaller.send(requireNonNull(call, "call"), Set.of(HttpStatus.NOT_FOUND.code()));
+        return response.hasStatus(HttpStatus.NOT_FOUND) ? Optional.empty() : Optional.of(text(response));
+    }
+
+    private static String text(final HttpResponse response) {
+        final Charset charset = response.charset();
+        return response.body().mapBytes(bytes -> new String(bytes, charset), () -> "");
     }
 }

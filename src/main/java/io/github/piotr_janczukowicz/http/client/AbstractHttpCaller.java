@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.HttpUpsertOutcome;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.HttpCall.AbsoluteUri;
+import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.json.JsonCodec;
@@ -648,9 +649,11 @@ public abstract class AbstractHttpCaller {
      * @param type target type
      * @param <T> result type
      * @return decoded value
+     * @throws JsonDecodeException if {@code type} is a list and the body is no JSON array, or the body is not valid
+     *     JSON for {@code type}
      */
     protected final <T> T decode(final HttpResponse response, final JsonType<T> type) {
-        return jsonCodec.decode(response.requireBodyBytes(), type);
+        return ListBodies.decode(jsonCodec, response.requireBodyBytes(), type);
     }
 
     /**

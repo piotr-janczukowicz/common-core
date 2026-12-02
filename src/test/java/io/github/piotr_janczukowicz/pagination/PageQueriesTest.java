@@ -61,10 +61,10 @@ class PageQueriesTest {
     }
 
     @Test
-    void withParameters_shouldKeepBaseOrderAndReplaceSameName_whenParametersAreGiven() {
+    void withParameters_shouldAppendTheParameters_whenTheBaseHasNoneOfThem() {
         final Map<String, List<String>> base = new LinkedHashMap<>();
         base.put("state", List.of("open"));
-        base.put("page", List.of("1"));
+        base.put("sort", List.of("created"));
         final Map<String, String> parameters = new LinkedHashMap<>();
         parameters.put("page", "2");
         parameters.put("per_page", "30");
@@ -72,13 +72,25 @@ class PageQueriesTest {
         final Map<String, List<String>> query = PageQueries.withParameters(base, parameters);
 
         assertSoftly(softly -> {
-            softly.assertThat(query.keySet()).containsExactly("state", "page", "per_page");
+            softly.assertThat(query.keySet()).containsExactly("state", "sort", "page", "per_page");
             softly.assertThat(query.get("page")).containsExactly("2");
             softly.assertThat(query.get("per_page")).containsExactly("30");
-            softly.assertThat(base.get("page")).containsExactly("1");
+            softly.assertThat(base).doesNotContainKey("page");
             softly.assertThat(catchThrowable(() -> query.put("x", List.of())))
                     .isInstanceOf(UnsupportedOperationException.class);
         });
+    }
+
+    @Test
+    void withParameters_shouldRefuse_whenTheBaseHoldsAParameterOfThePageRequest() {
+        final Map<String, List<String>> base = Map.of("per_page", List.of("5"));
+        final Map<String, String> parameters = Map.of("per_page", "30");
+
+        final Throwable thrown = catchThrowable(() -> PageQueries.withParameters(base, parameters));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("the query must not hold per_page");
     }
 
     @Test

@@ -7,6 +7,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
 class HttpErrorBodiesTest {
@@ -21,6 +23,14 @@ class HttpErrorBodiesTest {
                     .hasSize(1024 + "... [truncated]".length())
                     .endsWith("... [truncated]");
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200B", "\u202E", "\u2028", "\u2066", "\uFEFF", "\r", "\u001B"})
+    void scrubbed_shouldReplaceTheCharacter_whenItCouldForgeALogLine(final String character) {
+        final String text = HttpErrorBodies.scrubbed("a" + character + "b");
+
+        assertThat(text).isEqualTo("a b");
     }
 
     @Test

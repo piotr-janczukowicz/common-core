@@ -23,9 +23,12 @@ import io.github.piotr_janczukowicz.http.HttpUpsertOutcome;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
+import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.json.JsonTypes;
+import io.github.piotr_janczukowicz.json.jackson.JacksonJsonCodec;
+import io.github.piotr_janczukowicz.json.jackson.JsonMappers;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -53,6 +56,8 @@ import org.mockito.ArgumentCaptor;
 class AbstractHttpCallerTest {
 
     private static final JsonType<List<User>> USERS = JsonTypes.listOf(User.class);
+    private static final JsonCodec LENIENT =
+            new JacksonJsonCodec(JsonMappers.snakeCase().build());
     private static final String USER_JSON = "{\"login\":\"octo\"}";
     private static final String USERS_JSON = "[{\"login\":\"octo\"}]";
     private static final HttpAcceptedPolling NO_WAIT = new HttpAcceptedPolling(3, Duration.ZERO);
@@ -882,6 +887,37 @@ class AbstractHttpCallerTest {
             final Throwable thrown = catchThrowable(() -> caller.fetchExcept(call, USERS, HttpStatus.NOT_FOUND));
 
             assertThat(thrown).isInstanceOf(JsonDecodeException.class);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"login\":\"octo\"}", "  \"octo\"", "\t\r\n"})
+    void fetch_shouldRefuseTheBody_whenAListIsNoArrayAndTheCodecWouldReadASingleValue(final String body)
+            throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.OK.code(), body));
+
+        try (final HttpClient client = client()) {
+            final HttpClientCaller caller = new HttpClientCaller(client, LENIENT);
+            final HttpCall call = HttpCall.get("/users");
+
+            final Throwable thrown = catchThrowable(() -> caller.fetch(call, USERS));
+
+            assertThat(thrown)
+                    .isInstanceOf(JsonDecodeException.class)
+                    .hasMessage("the body of a list response must be a JSON array, but it is not");
+        }
+    }
+
+    @Test
+    void fetch_shouldDecodeTheList_whenTheArrayFollowsWhitespace() throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.OK.code(), " \r\n\t[{\"login\":\"octo\"}]"));
+
+        try (final HttpClient client = client()) {
+            final HttpClientCaller caller = new HttpClientCaller(client, LENIENT);
+
+            final List<User> users = caller.fetch(HttpCall.get("/users"), USERS);
+
+            assertThat(users).hasSize(1);
         }
     }
 

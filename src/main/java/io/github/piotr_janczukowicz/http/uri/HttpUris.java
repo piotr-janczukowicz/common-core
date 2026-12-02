@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -289,6 +290,27 @@ public final class HttpUris {
     public static boolean hasOrigin(final URI uri) {
         requireNonNull(uri, URI_ARG);
         return uri.getScheme() != null && uri.getHost() != null;
+    }
+
+    /**
+     * Whether {@code path} could be read differently by a client, a proxy and the server: it contains a query, a
+     * fragment, a backslash, an empty segment, a dot segment (also percent-encoded) or an encoded path separator.
+     *
+     * @param path absolute path to check
+     * @return {@code true} if the path is ambiguous and must be refused
+     * @throws NullPointerException if {@code path} is {@code null}
+     */
+    public static boolean isAmbiguousPath(final String path) {
+        final String lower = requireNonNull(path, PATH).toLowerCase(Locale.ROOT);
+        return lower.contains("?")
+                || lower.contains("#")
+                || lower.contains("\\")
+                || lower.contains("//")
+                || lower.contains("%2f")
+                || lower.contains("%5c")
+                || Arrays.stream(lower.split("/"))
+                        .map(segment -> segment.replace("%2e", "."))
+                        .anyMatch(segment -> ".".equals(segment) || "..".equals(segment));
     }
 
     /**

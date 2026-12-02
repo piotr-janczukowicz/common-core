@@ -635,4 +635,28 @@ class HttpUrisTest {
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
     }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/a?b",
+                "/a#b",
+                "/a\\b",
+                "/a//b",
+                "/a%2Fb",
+                "/a%5cb",
+                "/a/./b",
+                "/a/../b",
+                "/a/%2e%2E/b",
+                "/a/%2E"
+            })
+    void isAmbiguousPath_shouldBeTrue_whenThePathCanBeReadDifferently(final String path) {
+        assertThat(HttpUris.isAmbiguousPath(path)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/a/b", "/a.b/..c", "/a/%20"})
+    void isAmbiguousPath_shouldBeFalse_whenThePathHasOneReading(final String path) {
+        assertThat(HttpUris.isAmbiguousPath(path)).isFalse();
+    }
 }

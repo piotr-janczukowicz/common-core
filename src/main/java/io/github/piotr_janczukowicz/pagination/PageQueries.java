@@ -39,20 +39,32 @@ public final class PageQueries {
     }
 
     /**
-     * Copies {@code baseQuery} and sets each of {@code parameters} as a single-valued entry, replacing an entry of the
-     * same name. The order of {@code baseQuery} is kept, then new names follow in the order of {@code parameters}.
+     * Copies {@code baseQuery} and adds each of {@code parameters} as a single-valued entry. The order of
+     * {@code baseQuery} is kept, then the added names follow in the order of {@code parameters}.
      *
      * @param baseQuery endpoint-specific filters
-     * @param parameters parameters to set, name to value
+     * @param parameters parameters of the page request, name to value
      * @return new unmodifiable query map
      * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code baseQuery} already holds one of {@code parameters}, because the two
+     *     would disagree and one of them would be dropped silently
      */
     public static Map<String, List<String>> withParameters(
             final Map<String, List<String>> baseQuery, final Map<String, String> parameters) {
         requireNonNull(parameters, "parameters");
 
         final Map<String, List<String>> query = HttpUris.copyQuery(baseQuery);
-        parameters.forEach((name, value) -> query.put(name, List.of(value)));
+        parameters.forEach((name, value) -> {
+            requireAbsent(query, name);
+            query.put(name, List.of(value));
+        });
         return Collections.unmodifiableMap(query);
+    }
+
+    private static void requireAbsent(final Map<String, List<String>> query, final String name) {
+        if (query.containsKey(name)) {
+            throw new IllegalArgumentException("the query must not hold " + name
+                    + ": the page request sets it, so choose the page size and order on the request");
+        }
     }
 }

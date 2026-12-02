@@ -7,7 +7,9 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.SET_COOKIE;
 import static io.github.piotr_janczukowicz.util.StringUtils.isBlank;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.DateTimeUtils;
 import io.github.piotr_janczukowicz.util.NumberUtils;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -195,6 +197,18 @@ public final class HttpHeaders {
      */
     public OptionalLong getLong(final String name) {
         return NumberUtils.parseLong(get(name).orElse(null));
+    }
+
+    /**
+     * Value for {@code name} as a Unix time in seconds, such as the reset time of a rate limit.
+     *
+     * @param name header name
+     * @return the instant, or empty if the header is absent, not a whole number, negative or later than the year 9999
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    public Optional<Instant> getEpochSecond(final String name) {
+        final OptionalLong seconds = getLong(name);
+        return seconds.isEmpty() ? Optional.empty() : DateTimeUtils.ofEpochSecond(seconds.getAsLong());
     }
 
     /**

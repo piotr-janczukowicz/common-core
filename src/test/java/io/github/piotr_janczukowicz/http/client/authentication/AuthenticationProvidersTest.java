@@ -75,6 +75,35 @@ class AuthenticationProvidersTest {
     }
 
     @Test
+    void bearerOfAnIdentity_shouldKeepTheIdentity_whenTheTokenChanges() {
+        final AtomicReference<String> token = new AtomicReference<>("first");
+        final AuthenticationProvider auth = AuthenticationProviders.bearer("service-account", token::get);
+
+        final Authentication first = auth.authentication().orElseThrow();
+        token.set("second");
+        final Authentication second = auth.authentication().orElseThrow();
+
+        assertSoftly(softly -> {
+            softly.assertThat(first.headerValue()).isEqualTo("Bearer first");
+            softly.assertThat(second.headerValue()).isEqualTo("Bearer second");
+            softly.assertThat(second.identity()).isEqualTo(first.identity());
+            softly.assertThat(auth.toString()).contains("service-account").doesNotContain("second");
+        });
+    }
+
+    @Test
+    void bearerOfAnIdentity_shouldThrow_whenTheIdentityIsBlankOrTheSupplierIsNull() {
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> AuthenticationProviders.bearer(" ", () -> "token")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("identity");
+            softly.assertThat(catchThrowable(() -> AuthenticationProviders.bearer("service", (Supplier<String>) null)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("tokens");
+        });
+    }
+
+    @Test
     void authentication_shouldThrow_whenSupplierReturnsBlank() {
         final AuthenticationProvider auth = AuthenticationProviders.bearer(() -> "  ");
 
