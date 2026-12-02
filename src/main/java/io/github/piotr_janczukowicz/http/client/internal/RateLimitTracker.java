@@ -97,9 +97,9 @@ public final class RateLimitTracker<S> {
         LOG.atDebug()
                 .setMessage("Rate limit {}: {} of {} remaining, resets at {}")
                 .addArgument(name)
-                .addArgument(() -> reader.remaining(observed))
-                .addArgument(() -> reader.limit(observed))
-                .addArgument(() -> reader.resetAt(observed))
+                .addArgument(reader.remaining(observed))
+                .addArgument(reader.limit(observed))
+                .addArgument(reader.resetAt(observed))
                 .log();
         return observed;
     }
