@@ -70,7 +70,7 @@ public final class WebhookDecoding<E> {
     public void checkSize(final @Nullable String eventName, final byte[] body) {
         requireNonNull(body, "body");
         if (body.length > maxBodyBytes) {
-            throw vendor.failure().of(eventName, null, "the body is larger than " + maxBodyBytes + " bytes", null);
+            throw vendor.failure().of(eventName, "the body is larger than " + maxBodyBytes + " bytes", null);
         }
     }
 
@@ -111,16 +111,16 @@ public final class WebhookDecoding<E> {
     private JsonNode parse(final @Nullable String eventName, final byte[] body) {
         checkSize(eventName, body);
         if (body.length == 0) {
-            throw vendor.failure().of(eventName, null, "the body is empty", null);
+            throw vendor.failure().of(eventName, "the body is empty", null);
         }
         final JsonNode root;
         try {
             root = mapper.readTree(body);
         } catch (JacksonException e) {
-            throw vendor.failure().of(eventName, null, notJson(e), e);
+            throw vendor.failure().of(eventName, notJson(e), e);
         }
         if (!root.isObject()) {
-            throw vendor.failure().of(eventName, null, "the body is not a JSON object", null);
+            throw vendor.failure().of(eventName, "the body is not a JSON object", null);
         }
         return root;
     }

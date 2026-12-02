@@ -49,12 +49,8 @@ class WebhookDecodingTest {
 
         private static final long serialVersionUID = 1L;
 
-        Failed(
-                final @Nullable String eventName,
-                final @Nullable String selectorValue,
-                final String reason,
-                final @Nullable Throwable cause) {
-            super(eventName + " (" + selectorValue + "): " + reason, cause);
+        Failed(final @Nullable String eventName, final String reason, final @Nullable Throwable cause) {
+            super(eventName + ": " + reason, cause);
         }
     }
 
