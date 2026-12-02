@@ -12,12 +12,12 @@ final class PageReader {
     private PageReader() {}
 
     static <R extends @Nullable Object> Connection<R> read(
-            final JsonNode connection, final FieldSelection recorded, final Function<Cursor, R> itemSelection) {
-        final List<R> items = new MappingCursor(connection, recorded).list("nodes", itemSelection);
+            final JsonNode connection, final FieldSelection recorded, final Function<Cursor, List<R>> items) {
+        final List<R> nodes = items.apply(new MappingCursor(connection, recorded));
         final JsonNode pageInfo = requirePresent(connection, "pageInfo", recorded.path());
         final JsonNode nextPage = requirePresent(pageInfo, "hasNextPage", recorded.path() + ".pageInfo");
         final String cursor = JsonNodes.text(pageInfo, "endCursor");
-        return new Connection<>(items, nextPage.asBoolean(), cursor);
+        return new Connection<>(nodes, nextPage.asBoolean(), cursor);
     }
 
     private static JsonNode requirePresent(final JsonNode parent, final String field, final String path) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,34 @@ class RecordingCursorTest {
         assertSoftly(softly -> {
             softly.assertThat(values).containsExactly(0);
             softly.assertThat(root.child("values")).isNotNull();
+        });
+    }
+
+    @Test
+    void scalarPage_shouldSelectTheNodesAndThePageInfo_whenRecording() {
+        final FieldSelection root = FieldSelection.root("query");
+        final RecordingCursor cursor = new RecordingCursor(root);
+
+        final Connection<String> page = cursor.scalarPage("names", LeafType.STRING, Argument.of("first", "Int", 2));
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of(""), false, null));
+            softly.assertThat(QueryWriter.write(root).text())
+                    .isEqualTo("query($first:Int){names(first:$first){nodes pageInfo{hasNextPage endCursor}}}");
+        });
+    }
+
+    @Test
+    void requiredScalarPage_shouldSelectTheNodesAndThePageInfo_whenRecording() {
+        final FieldSelection root = FieldSelection.root("query");
+        final RecordingCursor cursor = new RecordingCursor(root);
+
+        final Connection<Integer> page = cursor.requiredScalarPage("counts", LeafType.INT);
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of(0), false, null));
+            softly.assertThat(QueryWriter.write(root).text())
+                    .isEqualTo("query{counts{nodes pageInfo{hasNextPage endCursor}}}");
         });
     }
 

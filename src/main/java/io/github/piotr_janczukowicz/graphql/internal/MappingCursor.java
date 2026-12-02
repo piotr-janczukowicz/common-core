@@ -9,6 +9,7 @@ import tools.jackson.databind.JsonNode;
 final class MappingCursor implements Cursor {
 
     private static final String FIELD_PREFIX = "field ";
+    private static final String FIELD_NODES = "nodes";
 
     private final JsonNode node;
     private final FieldSelection position;
@@ -155,7 +156,7 @@ final class MappingCursor implements Cursor {
         if (connection == null || connection.isNull()) {
             return new Connection<>(List.of(), false, null);
         }
-        return PageReader.read(connection, recorded, itemSelection);
+        return PageReader.read(connection, recorded, cursor -> cursor.list(FIELD_NODES, itemSelection));
     }
 
     @Override
@@ -166,7 +167,28 @@ final class MappingCursor implements Cursor {
         if (connection == null || connection.isNull()) {
             throw nullField(field);
         }
-        return PageReader.read(connection, recorded, itemSelection);
+        return PageReader.read(connection, recorded, cursor -> cursor.list(FIELD_NODES, itemSelection));
+    }
+
+    @Override
+    public <T> Connection<T> scalarPage(final String field, final LeafType<T> type, final Argument... arguments) {
+        final FieldSelection recorded = requireRecorded(field);
+        final JsonNode connection = node.get(field);
+        if (connection == null || connection.isNull()) {
+            return new Connection<>(List.of(), false, null);
+        }
+        return PageReader.read(connection, recorded, cursor -> cursor.scalarList(FIELD_NODES, type));
+    }
+
+    @Override
+    public <T> Connection<T> requiredScalarPage(
+            final String field, final LeafType<T> type, final Argument... arguments) {
+        final FieldSelection recorded = requireRecorded(field);
+        final JsonNode connection = node.get(field);
+        if (connection == null || connection.isNull()) {
+            throw nullField(field);
+        }
+        return PageReader.read(connection, recorded, cursor -> cursor.scalarList(FIELD_NODES, type));
     }
 
     private <T> List<T> parseAll(final String field, final JsonNode value, final LeafType<T> type) {

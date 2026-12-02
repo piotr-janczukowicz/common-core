@@ -164,4 +164,28 @@ public sealed interface Cursor permits RecordingCursor, MappingCursor {
      */
     <R extends @Nullable Object> Connection<R> requiredPage(
             String field, Function<Cursor, R> itemSelection, Argument... arguments);
+
+    /**
+     * Reads a nullable connection of scalars or enums as a page. The runtime selects {@code nodes} and {@code pageInfo
+     * { hasNextPage endCursor }} itself. Items that are {@code null} in the response are skipped.
+     *
+     * @param field connection field name
+     * @param type the leaf type of one item
+     * @param arguments field arguments
+     * @param <T> Java type of one item
+     * @return the page, an empty page without next page when the response has {@code null} for the connection
+     */
+    <T> Connection<T> scalarPage(String field, LeafType<T> type, Argument... arguments);
+
+    /**
+     * Reads a non-null connection of scalars or enums as a page. The runtime selects {@code nodes} and {@code pageInfo
+     * { hasNextPage endCursor }} itself. Items that are {@code null} in the response are skipped.
+     *
+     * @param field connection field name
+     * @param type the leaf type of one item
+     * @param arguments field arguments
+     * @param <T> Java type of one item
+     * @return the page
+     */
+    <T> Connection<T> requiredScalarPage(String field, LeafType<T> type, Argument... arguments);
 }

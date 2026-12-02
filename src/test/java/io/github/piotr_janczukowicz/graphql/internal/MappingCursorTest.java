@@ -59,6 +59,63 @@ class MappingCursorTest {
         assertThat(items).containsExactly("a", "b");
     }
 
+    private static MappingCursor namesPage(final String json) {
+        final FieldSelection root = FieldSelection.root("query");
+        new RecordingCursor(root).requiredScalarPage("names", LeafType.STRING);
+        return new MappingCursor(MAPPER.readTree(json), root);
+    }
+
+    @Test
+    void scalarPage_shouldReturnTheItemsAndCursor_whenThePageInfoIsComplete() {
+        final MappingCursor cursor = namesPage("""
+                {"names":{"nodes":["a",null,"b"],"pageInfo":{"hasNextPage":true,"endCursor":"c1"}}}
+                """);
+
+        final Connection<String> page = cursor.scalarPage("names", LeafType.STRING);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of("a", "b"), true, "c1"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"names\":null}"})
+    void scalarPage_shouldReturnAnEmptyPage_whenTheConnectionIsNull(final String json) {
+        final MappingCursor cursor = namesPage(json);
+
+        final Connection<String> page = cursor.scalarPage("names", LeafType.STRING);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of(), false, null));
+    }
+
+    @Test
+    void requiredScalarPage_shouldReturnTheItems_whenTheConnectionIsPresent() {
+        final MappingCursor cursor = namesPage("""
+                {"names":{"nodes":["a"],"pageInfo":{"hasNextPage":false,"endCursor":null}}}
+                """);
+
+        final Connection<String> page = cursor.requiredScalarPage("names", LeafType.STRING);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of("a"), false, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"names\":null}"})
+    void requiredScalarPage_shouldFail_whenTheConnectionIsNull(final String json) {
+        final MappingCursor cursor = namesPage(json);
+
+        final Throwable thrown = catchThrowable(() -> cursor.requiredScalarPage("names", LeafType.STRING));
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.names");
+    }
+
+    @Test
+    void scalarPage_shouldFail_whenThePageInfoIsMissing() {
+        final MappingCursor cursor = namesPage("{\"names\":{\"nodes\":[]}}");
+
+        final Throwable thrown = catchThrowable(() -> cursor.scalarPage("names", LeafType.STRING));
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.names.pageInfo");
+    }
+
     @Test
     void list_shouldReturnAnEmptyList_whenTheFieldIsMissingInTheResponse() {
         final MappingCursor cursor = new MappingCursor(MAPPER.readTree("{}"), recordedList());

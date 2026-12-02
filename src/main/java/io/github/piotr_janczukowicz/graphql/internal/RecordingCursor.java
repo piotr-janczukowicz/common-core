@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 final class RecordingCursor implements Cursor {
 
     private static final String FIELD_TYPENAME = "__typename";
+    private static final String FIELD_NODES = "nodes";
     private static final String READS_NO_FIELD = "selection reads no field: ";
 
     private final FieldSelection position;
@@ -101,14 +102,32 @@ final class RecordingCursor implements Cursor {
     public <R extends @Nullable Object> Connection<R> page(
             final String field, final Function<Cursor, R> itemSelection, final Argument... arguments) {
         final FieldSelection connection = position.select(field, List.of(arguments));
-        final FieldSelection nodes = connection.select("nodes", List.of());
+        final FieldSelection nodes = connection.select(FIELD_NODES, List.of());
         final R item = itemSelection.apply(new RecordingCursor(nodes));
         if (nodes.isEmpty()) {
             throw new IllegalArgumentException(READS_NO_FIELD + nodes.path());
         }
+        selectPageInfo(connection);
+        return new Connection<>(Collections.singletonList(item), false, null);
+    }
+
+    @Override
+    public <T> Connection<T> requiredScalarPage(
+            final String field, final LeafType<T> type, final Argument... arguments) {
+        return scalarPage(field, type, arguments);
+    }
+
+    @Override
+    public <T> Connection<T> scalarPage(final String field, final LeafType<T> type, final Argument... arguments) {
+        final FieldSelection connection = position.select(field, List.of(arguments));
+        connection.select(FIELD_NODES, List.of());
+        selectPageInfo(connection);
+        return new Connection<>(Collections.singletonList(type.placeholder()), false, null);
+    }
+
+    private static void selectPageInfo(final FieldSelection connection) {
         final FieldSelection pageInfo = connection.select("pageInfo", List.of());
         pageInfo.select("hasNextPage", List.of());
         pageInfo.select("endCursor", List.of());
-        return new Connection<>(Collections.singletonList(item), false, null);
     }
 }
