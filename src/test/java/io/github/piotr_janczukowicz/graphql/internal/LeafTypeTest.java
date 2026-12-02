@@ -165,23 +165,6 @@ class LeafTypeTest {
     }
 
     @Test
-    void of_shouldReadWithTheGivenReader_whenAProjectDefinesAScalar() {
-        final LeafType<Integer> length =
-                LeafType.of("Length", 0, node -> node.asString().length());
-
-        final Integer value = length.read(MAPPER.readTree("\"abc\""));
-
-        assertThat(value).isEqualTo(3);
-    }
-
-    @Test
-    void of_shouldReject_whenTheLabelIsNull() {
-        final Throwable thrown = catchThrowable(() -> LeafType.of(null, 0, JsonNode::asInt));
-
-        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("label");
-    }
-
-    @Test
     void ofValueUnion_shouldReadTheBranchOfTheJsonKind_whenTheValueHasOne() {
         assertSoftly(softly -> {
             softly.assertThat(SETTING.read(MAPPER.readTree("\"1\""))).isEqualTo(new Setting.Text("1"));

@@ -19,8 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A GraphQL leaf type the generated selectors read: the placeholder the recording pass returns and how the mapping pass
- * reads a value from the response. The constants here are the readers every schema can use; a project's own scalar
- * readers are built with {@link #of(String, Object, Function)}.
+ * reads a value from the response. The constants here are the readers every schema can use.
  *
  * @param <T> Java type of the leaf
  */
@@ -60,22 +59,6 @@ public final class LeafType<T> {
         this.label = label;
         this.placeholder = placeholder;
         this.reader = reader;
-    }
-
-    /**
-     * Creates the reader of a project's own scalar.
-     *
-     * @param label the name of the type in the message of a value that cannot be read
-     * @param placeholder the value the recording pass returns
-     * @param reader reads a value from its JSON; throws {@link IllegalArgumentException} for a value it refuses
-     * @param <T> Java type of the scalar
-     * @return the scalar type
-     */
-    public static <T> LeafType<T> of(final String label, final T placeholder, final Function<JsonNode, T> reader) {
-        return new LeafType<>(
-                requireNonNull(label, "label"),
-                requireNonNull(placeholder, "placeholder"),
-                requireNonNull(reader, "reader"));
     }
 
     /**
