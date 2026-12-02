@@ -1,0 +1,94 @@
+package io.github.piotr_janczukowicz.graphql.internal;
+
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
+import io.github.piotr_janczukowicz.graphql.Connection;
+import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.graphql.Paging;
+import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
+import io.github.piotr_janczukowicz.http.client.HttpCall;
+import java.io.IOException;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Sends planned operations to one GraphQL endpoint and maps their responses. A document that carries an upload is sent
+ * as a multipart request, every other one as JSON.
+ */
+public final class OperationSender {
+
+    private final AbstractHttpCaller caller;
+    private final Supplier<HttpCall> endpoint;
+    private final Function<List<GraphQLError>, ? extends RuntimeException> failure;
+
+    private OperationSender(
+            final AbstractHttpCaller caller,
+            final Supplier<HttpCall> endpoint,
+            final Function<List<GraphQLError>, ? extends RuntimeException> failure) {
+        this.caller = caller;
+        this.endpoint = endpoint;
+        this.failure = failure;
+    }
+
+    /**
+     * Creates a sender.
+     *
+     * @param caller the caller that sends the requests
+     * @param endpoint gives the call to the GraphQL endpoint, without a body
+     * @param failure gives the exception of a response with errors, of which there is at least one
+     * @return the sender
+     */
+    public static OperationSender of(
+            final AbstractHttpCaller caller,
+            final Supplier<HttpCall> endpoint,
+            final Function<List<GraphQLError>, ? extends RuntimeException> failure) {
+        return new OperationSender(
+                requireNonNull(caller, "caller"),
+                requireNonNull(endpoint, "endpoint"),
+                requireNonNull(failure, "failure"));
+    }
+
+    /**
+     * Sends an operation and maps its response. A response with errors fails with the exception of the sender, even
+     * when part of the data came back.
+     *
+     * @param planned the operation
+     * @param <R> the result type
+     * @return the mapped response
+     * @throws IOException when the request fails
+     * @throws IllegalStateException when the response has no data
+     */
+    public <R extends @Nullable Object> R send(final Planned<R> planned) throws IOException {
+        final GraphQLResponse response =
+                GraphQLResponse.read(caller.send(call(planned.document())).requireBodyBytes());
+        final List<GraphQLError> errors = response.errors();
+        if (!errors.isEmpty()) {
+            throw failure.apply(errors);
+        }
+        return planned.map(response.requireData());
+    }
+
+    /**
+     * Streams the items of all pages of one connection, sending an operation per page on demand (see {@link PageWalk}).
+     *
+     * @param first the paging of the first page
+     * @param maxPages the most pages to read, or {@code null} for no limit
+     * @param plan plans the operation that reads one page
+     * @param <R> the item type
+     * @return the lazy stream; a failed request surfaces as {@link java.io.UncheckedIOException}
+     */
+    public <R extends @Nullable Object> Stream<R> pages(
+            final Paging first, final @Nullable Integer maxPages, final Function<Paging, Planned<Connection<R>>> plan) {
+        return PageWalk.stream(first, maxPages, paging -> send(plan.apply(paging)));
+    }
+
+    private HttpCall call(final QueryDocument document) {
+        if (MultipartRequest.hasUploads(document)) {
+            return caller.multipart(endpoint.get(), MultipartRequest.toForm(document));
+        }
+        return caller.json(endpoint.get(), document.requestBody());
+    }
+}
