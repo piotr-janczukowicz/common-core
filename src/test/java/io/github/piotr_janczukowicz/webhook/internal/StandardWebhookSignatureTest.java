@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
-import io.github.piotr_janczukowicz.webhook.internal.StandardWebhookSignature.Verdict;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -86,7 +85,7 @@ class StandardWebhookSignatureTest {
 
     @Test
     void verify_shouldRefuse_whenTheTimestampIsNotANumber() {
-        assertThat(at(SENT).verify(ID, "yesterday", SIGNATURE, BODY)).isEqualTo(Verdict.MALFORMED_TIMESTAMP);
+        assertThat(at(SENT).verify(ID, "yesterday", SIGNATURE, BODY)).isEqualTo(Verdict.MALFORMED_HEADER);
     }
 
     @Test

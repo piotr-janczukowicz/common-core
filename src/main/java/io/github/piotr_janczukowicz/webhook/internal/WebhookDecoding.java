@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The event header picks the family and, in a family with a selector, the text at the selector's pointer picks the
  * record. An unknown event decodes to the vendor's unknown event, and an unknown or missing selector value to the
  * family's unknown record; both carry the body as a map. So does a known record whose body does not fit it: the
- * fallback is logged at {@code WARN} (event, selector value, the failing property and why, never the body) and
+ * fallback is logged at {@code WARN} (event, selector and its value, the failing property and why, never the body) and
  * {@link DecodedDelivery#fallbackReason()} reports it. Only a body that is empty, larger than the limit, not a JSON
  * object or over a JSON limit (such as the nesting depth) throws the vendor's decode exception. The header is compared
  * exactly.
@@ -138,14 +138,18 @@ public final class WebhookDecoding<E> {
             final String reason = reasonOf(e);
             vendor.log()
                     .atWarn()
-                    .setMessage("Webhook '{}' ({} '{}') does not fit its record, kept as unknown: {}")
+                    .setMessage("Webhook '{}'{} does not fit its record, kept as unknown: {}")
                     .addArgument(PrintableText.ofNullable(eventName))
-                    .addArgument(vendor.selectorWord())
-                    .addArgument(PrintableText.ofNullable(value))
+                    .addArgument(selection(family, value))
                     .addArgument(reason)
                     .log();
             return decoded.with(family.unknown(eventName, value, decoded.payload(), vendor.unknownEvent()), reason);
         }
+    }
+
+    private static String selection(final WebhookFamily<?> family, final @Nullable String value) {
+        final JsonPointer selector = family.selector();
+        return selector == null ? "" : " (" + selector + " '" + PrintableText.ofNullable(value) + "')";
     }
 
     private static String notJson(final JacksonException failure) {

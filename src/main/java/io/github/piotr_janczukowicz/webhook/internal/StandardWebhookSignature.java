@@ -33,20 +33,6 @@ public final class StandardWebhookSignature {
     private final Duration tolerance;
     private final Clock clock;
 
-    /** Why a delivery was accepted or refused. */
-    public enum Verdict {
-        /** An entry of the signature header is the HMAC of the delivery and the timestamp is recent. */
-        VALID,
-        /** One of the three headers is missing. */
-        MISSING_HEADER,
-        /** The timestamp is not a whole number of seconds. */
-        MALFORMED_TIMESTAMP,
-        /** The timestamp is further than the tolerance from the clock. */
-        STALE_TIMESTAMP,
-        /** No {@code v1} entry is the HMAC of the delivery. */
-        NO_MATCH
-    }
-
     private StandardWebhookSignature(final Hmac hmac, final Duration tolerance, final Clock clock) {
         this.hmac = hmac;
         this.tolerance = tolerance;
@@ -103,7 +89,7 @@ public final class StandardWebhookSignature {
         try {
             seconds = Long.parseLong(timestamp);
         } catch (final NumberFormatException notANumber) {
-            return Verdict.MALFORMED_TIMESTAMP;
+            return Verdict.MALFORMED_HEADER;
         }
         final Duration age = Duration.between(Instant.ofEpochSecond(seconds), clock.instant())
                 .abs();

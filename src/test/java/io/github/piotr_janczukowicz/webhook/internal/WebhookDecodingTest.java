@@ -41,7 +41,7 @@ class WebhookDecodingTest {
             WebhookFamily.selected(
                     JsonPointer.compile("/object/kind"), Map.of("opened", Opened.class), UnknownAction::new));
     private static final WebhookVendor<Event> VENDOR =
-            new WebhookVendor<>(Unknown::new, Failed::new, LoggerFactory.getLogger(WebhookDecodingTest.class), "kind");
+            new WebhookVendor<>(Unknown::new, Failed::new, LoggerFactory.getLogger(WebhookDecodingTest.class));
 
     private final WebhookDecoding<Event> decoding = new WebhookDecoding<>(MAPPER, FAMILIES, VENDOR, 64);
 
@@ -120,7 +120,7 @@ class WebhookDecodingTest {
         try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
             decoded = decoding.decode("ping", body);
 
-            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'ping' (kind 'null')", "zen");
+            assertThat(logs.getWarnLogs()).singleElement().asString().contains("Webhook 'ping' does not fit", "zen");
         }
 
         assertSoftly(softly -> {
@@ -146,7 +146,12 @@ class WebhookDecodingTest {
     void decode_shouldFallBackToTheFamilysUnknownRecord_whenTheSelectedRecordCannotBeBuilt() {
         final byte[] body = bytes("{\"object\":{\"kind\":\"opened\"},\"number\":-1}");
 
-        final DecodedDelivery<Event> decoded = decoding.decode("issues", body);
+        final DecodedDelivery<Event> decoded;
+        try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
+            decoded = decoding.decode("issues", body);
+
+            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'issues' (/object/kind 'opened')");
+        }
 
         assertSoftly(softly -> {
             softly.assertThat(decoded.event()).isInstanceOf(UnknownAction.class);
@@ -236,8 +241,7 @@ class WebhookDecodingTest {
 
     @Test
     void vendor_shouldRefuseNull_whenTheLogIsNull() {
-        final Throwable thrown =
-                catchThrowable(() -> new WebhookVendor<Event>(Unknown::new, Failed::new, null, "kind"));
+        final Throwable thrown = catchThrowable(() -> new WebhookVendor<Event>(Unknown::new, Failed::new, null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("log");
     }

@@ -45,12 +45,17 @@ public final class SecretToken {
     }
 
     /**
-     * Whether {@code header} is the token.
+     * Checks one delivery.
      *
      * @param header the value of the token header, or {@code null} when it is missing
-     * @return {@code true} only for the token itself
+     * @return {@link Verdict#VALID} only for the token itself, or why the delivery is refused
      */
-    public boolean matches(final @Nullable String header) {
-        return header != null && MessageDigest.isEqual(expected, hmac.compute(header.getBytes(StandardCharsets.UTF_8)));
+    public Verdict verify(final @Nullable String header) {
+        if (header == null) {
+            return Verdict.MISSING_HEADER;
+        }
+        return MessageDigest.isEqual(expected, hmac.compute(header.getBytes(StandardCharsets.UTF_8)))
+                ? Verdict.VALID
+                : Verdict.NO_MATCH;
     }
 }
