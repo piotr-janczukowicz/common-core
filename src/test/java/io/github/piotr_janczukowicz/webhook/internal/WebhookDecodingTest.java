@@ -160,6 +160,37 @@ class WebhookDecodingTest {
     }
 
     @Test
+    void decode_shouldNotPutTheNumberInTheReason_whenItIsOutOfRange() {
+        final byte[] body = bytes("{\"zen\":\"z\",\"hooks\":[{\"id\":99999999999999999999123456}]}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("ping", body);
+
+        assertThat(decoded.fallbackReason()).isEqualTo("a value cannot be read at hooks[0].id");
+    }
+
+    @Test
+    void decode_shouldKeepTheEvent_whenANumberHasAHugeExponent() {
+        final byte[] body = bytes("{\"a\":1e9999999999,\"b\":[1e-9999999999]}");
+
+        final DecodedDelivery<Event> decoded = decoding.decode("star", body);
+
+        assertThat(decoded.event()).isInstanceOf(Unknown.class);
+    }
+
+    @Test
+    void decode_shouldKeepControlCharactersOutOfTheLog_whenTheHeaderHasThem() {
+        final WebhookDecoding<Event> any =
+                new WebhookDecoding<>(MAPPER, Map.of("ping\r\nFORGED", WebhookFamily.single(Ping.class)), VENDOR, 64);
+        final byte[] body = bytes("{}");
+
+        try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
+            any.decode("ping\r\nFORGED", body);
+
+            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'ping  FORGED'");
+        }
+    }
+
+    @Test
     void decode_shouldRefuse_whenTheBodyIsEmpty() {
         final byte[] body = new byte[0];
 
