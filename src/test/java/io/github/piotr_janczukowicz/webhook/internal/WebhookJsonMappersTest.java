@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -119,6 +120,18 @@ class WebhookJsonMappersTest {
         final Numbers numbers = mapper.readValue("{\"count\":1,\"ratio\":\"1.5\"}", Numbers.class);
 
         assertThat(numbers.ratio()).isEqualTo(1.5);
+    }
+
+    @Test
+    void create_shouldGiveUnmodifiableNestedValues_whenATreeIsConvertedToAMap() {
+        final Map<?, ?> payload = mapper.convertValue(mapper.readTree("{\"a\":{\"b\":[1]}}"), Map.class);
+
+        final Map<?, ?> nested = (Map<?, ?>) payload.get("a");
+        final Throwable thrown = catchThrowable(() -> nested.remove("b"));
+        final Throwable items = catchThrowable(() -> ((List<?>) nested.get("b")).clear());
+
+        assertThat(thrown).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(items).isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test
