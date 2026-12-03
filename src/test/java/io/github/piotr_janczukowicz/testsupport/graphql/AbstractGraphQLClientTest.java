@@ -1,0 +1,594 @@
+package io.github.piotr_janczukowicz.testsupport.graphql;
+
+import static io.github.piotr_janczukowicz.http.HttpHeaderNames.AUTHORIZATION;
+import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
+import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
+import static io.github.piotr_janczukowicz.http.HttpStatus.OK;
+import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
+import io.github.piotr_janczukowicz.graphql.Connection;
+import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.graphql.Paging;
+import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
+import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
+import io.github.piotr_janczukowicz.test.http.StubHttpServer;
+import io.github.piotr_janczukowicz.testsupport.IntegrationTest;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+/**
+ * What every GraphQL client does: it posts the document of a query, a page or a mutation to the endpoint of the vendor
+ * client, maps the response, follows the pages of a connection lazily and fails on a response with errors. A subclass
+ * gives the client and one query, one connection and one mutation, each with its request and the {@code data} of its
+ * response.
+ *
+ * <p>All subclasses in one JVM share {@link #HTTP} and run one after another.
+ *
+ * @param <C> the vendor client
+ * @param <G> the GraphQL client
+ */
+@IntegrationTest
+@ResourceLock("io.github.piotr_janczukowicz.testsupport.graphql.AbstractGraphQLClientTest")
+public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
+
+    /** The server the clients of the tests send to; its stubs are reset before each test. */
+    @RegisterExtension
+    protected static final StubHttpServer HTTP = new StubHttpServer();
+
+    private static final String TOKEN = "test-token";
+    private static final String ERROR = "{\"message\":\"not found\",\"path\":[\"items\",0]}";
+    private static final GraphQLError ERROR_VALUE = new GraphQLError("not found", List.of("items", "0"));
+
+    /**
+     * Creates a vendor client.
+     *
+     * @param server the root of the server, without a path
+     * @param token the bearer token the client sends
+     * @param pagination the pagination of the client
+     * @return the client, which the test closes
+     */
+    protected abstract C client(URI server, String token, PaginationConfiguration pagination);
+
+    /**
+     * Creates a GraphQL client of a vendor client.
+     *
+     * @param client the vendor client
+     * @return the GraphQL client, with the pagination of the vendor client
+     */
+    protected abstract G of(C client);
+
+    /**
+     * Creates a GraphQL client of a caller.
+     *
+     * @param client the vendor client to make the caller of
+     * @return the GraphQL client, with the default pagination
+     */
+    protected abstract G ofCaller(C client);
+
+    /**
+     * Creates a GraphQL client of a caller and a pagination.
+     *
+     * @param client the vendor client to make the caller of
+     * @param pagination the pagination, or {@code null} for a call that is refused
+     * @return the GraphQL client
+     */
+    protected abstract G ofCaller(C client, @Nullable PaginationConfiguration pagination);
+
+    /**
+     * Returns the path of the GraphQL endpoint.
+     *
+     * @return the path on the server
+     */
+    protected abstract String path();
+
+    /**
+     * Sends the query.
+     *
+     * @param graphql the GraphQL client
+     * @return the mapped result
+     * @throws IOException if the request fails
+     */
+    protected abstract Object query(G graphql) throws IOException;
+
+    /**
+     * Returns the request of {@link #query}.
+     *
+     * @return the whole JSON body
+     */
+    protected abstract String queryRequest();
+
+    /**
+     * Returns a response of {@link #query}.
+     *
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String queryData();
+
+    /**
+     * Returns what {@link #query} maps {@link #queryData()} to.
+     *
+     * @return the result
+     */
+    protected abstract Object queryResult();
+
+    /**
+     * Sends a query whose selection of a required object returns {@code null} for {@link #nullResultData()}.
+     *
+     * @param graphql the GraphQL client
+     * @return the mapped result
+     * @throws IOException if the request fails
+     */
+    protected abstract @Nullable Object queryNullResult(G graphql) throws IOException;
+
+    /**
+     * Returns a response of {@link #queryNullResult} that holds the required object.
+     *
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String nullResultData();
+
+    /**
+     * Sends a query with a {@code null} selection.
+     *
+     * @param graphql the GraphQL client
+     * @throws IOException if the request fails
+     */
+    protected abstract void queryNullSelection(G graphql) throws IOException;
+
+    /**
+     * Reads a page of the connection.
+     *
+     * @param graphql the GraphQL client
+     * @param paging which page
+     * @return the {@link #itemField()} of every item
+     * @throws IOException if the request fails
+     */
+    protected abstract Connection<String> page(G graphql, Paging paging) throws IOException;
+
+    /**
+     * Reads the pages of the connection of {@link #page}, with the pagination of the client.
+     *
+     * @param graphql the GraphQL client
+     * @return the {@link #itemField()} of every item
+     */
+    protected abstract Stream<String> paginate(G graphql);
+
+    /**
+     * Reads the pages of the connection of {@link #page}.
+     *
+     * @param graphql the GraphQL client
+     * @param paging the first page, or {@code null} for a call that is refused
+     * @return the {@link #itemField()} of every item
+     */
+    protected abstract Stream<String> paginate(G graphql, @Nullable Paging paging);
+
+    /**
+     * Reads pages with a {@code null} selection and the pagination of the client.
+     *
+     * @param graphql the GraphQL client
+     */
+    protected abstract void paginateNullSelection(G graphql);
+
+    /**
+     * Returns the request of a first page.
+     *
+     * @param first how many items
+     * @return the whole JSON body
+     */
+    protected abstract String firstPageRequest(int first);
+
+    /**
+     * Returns the request of a page after a cursor.
+     *
+     * @param first how many items
+     * @param after the cursor
+     * @return the whole JSON body
+     */
+    protected abstract String nextPageRequest(int first, String after);
+
+    /**
+     * Returns a response of {@link #page}.
+     *
+     * @param connection the JSON of the connection
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String pageData(String connection);
+
+    /**
+     * Returns the text field of the items that {@link #page} selects.
+     *
+     * @return the name of the field
+     */
+    protected abstract String itemField();
+
+    /**
+     * Sends the mutation.
+     *
+     * @param graphql the GraphQL client
+     * @return the mapped result
+     * @throws IOException if the request fails
+     */
+    protected abstract @Nullable Object mutate(G graphql) throws IOException;
+
+    /**
+     * Returns the request of {@link #mutate}.
+     *
+     * @return the whole JSON body
+     */
+    protected abstract String mutationRequest();
+
+    /**
+     * Returns a response of {@link #mutate}.
+     *
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String mutationData();
+
+    /**
+     * Returns a response of {@link #mutate} whose payload is {@code null}.
+     *
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String nullPayloadData();
+
+    /**
+     * Returns what {@link #mutate} maps {@link #mutationData()} to.
+     *
+     * @return the result
+     */
+    protected abstract Object mutationResult();
+
+    /**
+     * Returns the errors of the exception of the GraphQL client.
+     *
+     * @param thrown what a call threw
+     * @return the errors; the cast of another exception fails
+     */
+    protected abstract List<GraphQLError> errors(Throwable thrown);
+
+    @Test
+    protected final void query_shouldPostTheDocumentAndReturnTheMappedResult_whenTheResponseHasData() throws Exception {
+        stub(data(queryData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = query(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(queryResult());
+            HTTP.verifyBody(POST, path(), queryRequest());
+            HTTP.verifyHeader(POST, path(), AUTHORIZATION, "Bearer " + TOKEN);
+            HTTP.verifyHeader(POST, path(), CONTENT_TYPE, "application/json");
+        });
+    }
+
+    @Test
+    protected final void query_shouldReturnNull_whenTheSelectionOfARequiredObjectReturnsNull() throws Exception {
+        stub(data(nullResultData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = queryNullResult(of(client));
+        }
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    protected final void query_shouldUseTheGivenCaller_whenTheCallerIsPassedToOf() throws Exception {
+        stub(data(queryData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = query(ofCaller(client));
+        }
+
+        assertThat(result).isEqualTo(queryResult());
+    }
+
+    @Test
+    protected final void query_shouldReturnAPageAndTheCursor_whenAConnectionIsSelected() throws Exception {
+        stub(pageOf(true, "c2", "a", null, "b"));
+
+        final Connection<String> page;
+        try (C client = client()) {
+            page = page(of(client), Paging.first(3));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of("a", "b"), true, "c2"));
+            HTTP.verifyBody(POST, path(), firstPageRequest(3));
+        });
+    }
+
+    @Test
+    protected final void query_shouldReadTheSecondPage_whenThePagingCarriesTheEndCursor() throws Exception {
+        stub(pageOf(false, null, "c"));
+
+        final Connection<String> page;
+        try (C client = client()) {
+            page = page(of(client), Paging.first(2).after("c2"));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of("c"), false, null));
+            HTTP.verifyBody(POST, path(), nextPageRequest(2, "c2"));
+        });
+    }
+
+    @Test
+    protected final void query_shouldThrowWithTheErrorList_whenTheResponseHasErrorsAndNoData() throws Exception {
+        stub("{\"errors\":[" + ERROR + "]}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).hasMessageContaining("not found");
+        assertThat(errors(thrown)).containsExactly(ERROR_VALUE);
+    }
+
+    @Test
+    protected final void query_shouldThrow_whenPartialDataComesWithErrors() throws Exception {
+        stub("{\"data\":" + queryData() + ",\"errors\":[" + ERROR + "]}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).hasMessageContaining("not found");
+        assertThat(errors(thrown)).containsExactly(ERROR_VALUE);
+    }
+
+    @Test
+    protected final void query_shouldReturnTheResult_whenTheErrorListIsEmpty() throws Exception {
+        stub("{\"data\":" + queryData() + ",\"errors\":[]}");
+
+        final Object result;
+        try (C client = client()) {
+            result = query(of(client));
+        }
+
+        assertThat(result).isEqualTo(queryResult());
+    }
+
+    @Test
+    protected final void query_shouldRefuseNull_whenTheSelectionIsNull() throws Exception {
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> queryNullSelection(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("selection must not be null");
+    }
+
+    @Test
+    protected final void paginate_shouldReadAllPages_whenThePagingIsGiven() throws Exception {
+        stub(pageOf(true, "c2", "a", "b"), pageOf(false, null, "c"));
+
+        final List<String> items;
+        try (C client = client()) {
+            items = paginate(of(client), Paging.first(2)).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a", "b", "c");
+            HTTP.verifyBody(POST, path(), firstPageRequest(2));
+            HTTP.verifyBody(POST, path(), nextPageRequest(2, "c2"));
+            HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldUseThePageSizeOfTheClient_whenNoPagingIsGiven() throws Exception {
+        stub(pageOf(false, null, "a"));
+
+        final List<String> items;
+        try (C client = client(perPage(7))) {
+            items = paginate(of(client)).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a");
+            HTTP.verifyBody(POST, path(), firstPageRequest(7));
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldStopFetching_whenOnlyTheFirstItemIsConsumed() throws Exception {
+        stub(pageOf(true, "c2", "a", "b"), pageOf(false, null, "c"));
+
+        final List<String> items;
+        try (C client = client()) {
+            items = paginate(of(client), Paging.first(2)).limit(1).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a");
+            HTTP.verifyRequested(POST, path(), 1);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldFail_whenMorePagesFollowThanTheLimitOfTheClientAllows() throws Exception {
+        stub(pageOf(true, "c2", "a"), pageOf(false, null, "b"));
+
+        final Throwable thrown;
+        try (C client = client(maxPages(1))) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> paginate(graphql, Paging.first(1)).toList());
+        }
+
+        assertThat(thrown).isInstanceOf(PaginationLimitExceededException.class);
+    }
+
+    @Test
+    protected final void paginate_shouldUseThePageSizeOfTheGivenPagination_whenTheCallerAndAPaginationArePassedToOf()
+            throws Exception {
+        stub(pageOf(false, null, "a"));
+
+        final List<String> items;
+        try (C client = client(perPage(7))) {
+            items = paginate(ofCaller(client, perPage(5))).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a");
+            HTTP.verifyBody(POST, path(), firstPageRequest(5));
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldFail_whenMorePagesFollowThanTheLimitOfTheGivenPaginationAllows()
+            throws Exception {
+        stub(pageOf(true, "c2", "a"), pageOf(false, null, "b"));
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = ofCaller(client, maxPages(1));
+
+            thrown = catchThrowable(() -> paginate(graphql, Paging.first(1)).toList());
+        }
+
+        assertThat(thrown).isInstanceOf(PaginationLimitExceededException.class);
+    }
+
+    @Test
+    protected final void of_shouldRefuseNull_whenThePaginationIsNull() throws Exception {
+        final Throwable thrown;
+        try (C client = client()) {
+            thrown = catchThrowable(() -> ofCaller(client, null));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("pagination must not be null");
+    }
+
+    @Test
+    protected final void paginate_shouldRefuseNull_whenThePagingIsNull() throws Exception {
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> paginate(graphql, null));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("paging must not be null");
+    }
+
+    @Test
+    protected final void paginate_shouldRefuseNull_whenTheSelectionIsNull() throws Exception {
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> paginateNullSelection(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("selection must not be null");
+    }
+
+    @Test
+    protected final void mutate_shouldPostTheMutationAndReturnTheMappedResult_whenTheResponseHasData()
+            throws Exception {
+        stub(data(mutationData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = mutate(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(mutationResult());
+            HTTP.verifyBody(POST, path(), mutationRequest());
+            HTTP.verifyRequested(POST, path(), 1);
+        });
+    }
+
+    @Test
+    protected final void mutate_shouldThrowWithTheErrorList_whenTheResponseHasErrors() throws Exception {
+        stub("{\"data\":" + nullPayloadData() + ",\"errors\":[" + ERROR + "]}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> mutate(graphql));
+        }
+
+        assertThat(errors(thrown)).containsExactly(ERROR_VALUE);
+    }
+
+    @Test
+    protected final void mutate_shouldReturnNull_whenThePayloadIsNull() throws Exception {
+        stub(data(nullPayloadData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = mutate(of(client));
+        }
+
+        assertThat(result).isNull();
+    }
+
+    private C client() {
+        return client(PaginationConfiguration.defaults());
+    }
+
+    private C client(final PaginationConfiguration pagination) {
+        return client(HTTP.baseUri(), TOKEN, pagination);
+    }
+
+    private void stub(final String... bodies) {
+        HTTP.stub(
+                POST,
+                path(),
+                Arrays.stream(bodies)
+                        .map(body -> status(OK)
+                                .header(CONTENT_TYPE, "application/json")
+                                .body(body.getBytes(StandardCharsets.UTF_8)))
+                        .toArray(StubHttpServer.StubResponse[]::new));
+    }
+
+    private String pageOf(final boolean hasNext, final @Nullable String cursor, final @Nullable String... items) {
+        final String nodes = Arrays.stream(items)
+                .map(item -> item == null ? "null" : "{\"" + itemField() + "\":\"" + item + "\"}")
+                .collect(Collectors.joining(","));
+        final String endCursor = cursor == null ? "null" : "\"" + cursor + "\"";
+        return data(pageData("{\"nodes\":[" + nodes + "],\"pageInfo\":{\"hasNextPage\":" + hasNext + ",\"endCursor\":"
+                + endCursor + "}}"));
+    }
+
+    private static String data(final String data) {
+        return "{\"data\":" + data + "}";
+    }
+
+    private static PaginationConfiguration perPage(final int perPage) {
+        return PaginationConfiguration.builder().perPage(perPage).build();
+    }
+
+    private static PaginationConfiguration maxPages(final int maxPages) {
+        return PaginationConfiguration.builder().maxPages(maxPages).build();
+    }
+}
