@@ -1,7 +1,7 @@
 package io.github.piotr_janczukowicz.testsupport.webhook;
 
 import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.bytes;
-import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.keys;
+import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
@@ -145,7 +145,7 @@ public abstract class AbstractWebhookReceiverTest<R, V> {
             softly.assertThat(delivery.eventName()).isEqualTo(eventName());
             softly.assertThat(delivery.deliveryId()).isEqualTo(deliveryId());
             softly.assertThat(delivery.event()).isInstanceOf(eventType());
-            softly.assertThat(delivery.payload().keySet()).isNotEmpty().hasSameElementsAs(keys(body()));
+            softly.assertThat(delivery.payload()).isNotEmpty().isEqualTo(map(body()));
             softly.assertThat(delivery.fallbackReason()).isNull();
         });
     }

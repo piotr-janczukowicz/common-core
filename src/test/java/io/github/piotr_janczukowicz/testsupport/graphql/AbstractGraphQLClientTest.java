@@ -140,6 +140,13 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
     protected abstract String nullResultData();
 
     /**
+     * Returns a response of {@link #query} whose root object is {@code null}.
+     *
+     * @return the JSON of the {@code data} object
+     */
+    protected abstract String nullRootData();
+
+    /**
      * Sends a query with a {@code null} selection.
      *
      * @param graphql the GraphQL client
@@ -282,6 +289,18 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
         final Object result;
         try (C client = client()) {
             result = queryNullResult(of(client));
+        }
+
+        assertThat(result).isNull();
+    }
+
+    @Test
+    protected final void query_shouldReturnNull_whenTheRootObjectIsNull() throws Exception {
+        stub(data(nullRootData()));
+
+        final Object result;
+        try (C client = client()) {
+            result = query(of(client));
         }
 
         assertThat(result).isNull();
@@ -457,6 +476,24 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
         assertSoftly(softly -> {
             softly.assertThat(items).containsExactly("a");
             HTTP.verifyBody(POST, path(), firstPageRequest(5));
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldUseTheDefaultPageSize_whenOnlyTheCallerIsPassedToOf() throws Exception {
+        stub(pageOf(false, null, "a"));
+
+        final List<String> items;
+        try (C client = client(perPage(7))) {
+            items = paginate(ofCaller(client)).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a");
+            HTTP.verifyBody(
+                    POST,
+                    path(),
+                    firstPageRequest(PaginationConfiguration.defaults().perPage()));
         });
     }
 

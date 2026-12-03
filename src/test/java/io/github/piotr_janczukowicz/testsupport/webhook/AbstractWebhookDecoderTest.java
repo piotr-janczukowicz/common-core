@@ -1,7 +1,7 @@
 package io.github.piotr_janczukowicz.testsupport.webhook;
 
 import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.bytes;
-import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.keys;
+import static io.github.piotr_janczukowicz.testsupport.webhook.WebhookBodies.map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
@@ -160,8 +160,8 @@ public abstract class AbstractWebhookDecoderTest {
         final WebhookDeliveryView delivery = decodeDelivery(selectedEvent(), body);
 
         assertSoftly(softly -> {
-            softly.assertThat(delivery.payload().keySet()).hasSameElementsAs(keys(body));
-            softly.assertThat(delivery.event()).isEqualTo(familyUnknown(NEW_SELECTOR_VALUE, delivery.payload()));
+            softly.assertThat(delivery.payload()).isEqualTo(map(body));
+            softly.assertThat(delivery.event()).isEqualTo(familyUnknown(NEW_SELECTOR_VALUE, map(body)));
         });
     }
 
@@ -187,8 +187,8 @@ public abstract class AbstractWebhookDecoderTest {
         assertSoftly(softly -> {
             softly.assertThat(delivery.eventName()).isEqualTo(knownEvent());
             softly.assertThat(delivery.deliveryId()).isNull();
-            softly.assertThat(delivery.payload().keySet()).hasSameElementsAs(keys(body));
-            softly.assertThat(delivery.event()).isEqualTo(unknown(knownEvent(), delivery.payload()));
+            softly.assertThat(delivery.payload()).isEqualTo(map(body));
+            softly.assertThat(delivery.event()).isEqualTo(unknown(knownEvent(), map(body)));
             softly.assertThat(delivery.fallbackReason()).isEqualTo(unfitReason());
         });
     }

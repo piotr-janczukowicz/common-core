@@ -1,7 +1,8 @@
 package io.github.piotr_janczukowicz.testsupport.webhook;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
+import java.util.Map;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 final class WebhookBodies {
@@ -16,7 +17,7 @@ final class WebhookBodies {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    static Collection<String> keys(final byte[] body) {
-        return TREE.readTree(body).propertyNames();
+    static Map<String, Object> map(final byte[] body) {
+        return TREE.readValue(body, new TypeReference<Map<String, Object>>() {});
     }
 }
