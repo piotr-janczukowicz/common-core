@@ -46,4 +46,31 @@ class QueryWriterTest {
 
         assertThat(document.text()).isEqualTo("mutation($input:In!){add(input:$input)}");
     }
+
+    @Test
+    void write_shouldSendTheVariable_whenTheValueIsAnEmptyList() {
+        final FieldSelection root = FieldSelection.root("query");
+        root.select("field", List.of(Argument.of("labels", "[String!]", List.of())));
+
+        final QueryDocument document = QueryWriter.write(root);
+
+        assertSoftly(softly -> {
+            softly.assertThat(document.text()).isEqualTo("query($labels:[String!]){field(labels:$labels)}");
+            softly.assertThat(document.variables()).containsEntry("labels", List.of());
+        });
+    }
+
+    @Test
+    void write_shouldDeclareTheVariablesInTheOrderOfTheDocument_whenTheArgumentsAreNested() {
+        final FieldSelection root = FieldSelection.root("query");
+        final FieldSelection parent =
+                root.select("parent", List.of(Argument.of("a", "Int", 1), Argument.of("b", "Int", 2)));
+        parent.select("child", List.of(Argument.of("c", "Int", 3))).select("leaf", List.of());
+        root.select("sibling", List.of(Argument.of("d", "Int", 4)));
+
+        final QueryDocument document = QueryWriter.write(root);
+
+        assertThat(document.text())
+                .isEqualTo("query($a:Int,$b:Int,$c:Int,$d:Int){parent(a:$a,b:$b){child(c:$c){leaf}} sibling(d:$d)}");
+    }
 }

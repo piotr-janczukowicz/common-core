@@ -122,4 +122,64 @@ class RecordingCursorTest {
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("... on User");
     }
+
+    @Test
+    void object_shouldFail_whenTheSelectionReadsNoField() {
+        final RecordingCursor cursor = new RecordingCursor(FieldSelection.root("query"));
+
+        final Throwable thrown = catchThrowable(() -> cursor.object("item", child -> "nothing"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("selection reads no field: query.item");
+    }
+
+    @Test
+    void page_shouldSelectTheNodesAndThePageInfo_whenRecording() {
+        final FieldSelection root = FieldSelection.root("query");
+        final RecordingCursor cursor = new RecordingCursor(root);
+
+        final Connection<String> page = cursor.page(
+                "items", child -> child.requiredScalar("title", LeafType.STRING), Argument.of("first", "Int!", 10));
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of(""), false, null));
+            softly.assertThat(QueryWriter.write(root).text())
+                    .isEqualTo("query($first:Int!){items(first:$first){nodes{title} pageInfo{hasNextPage endCursor}}}");
+        });
+    }
+
+    @Test
+    void requiredPage_shouldSelectTheNodesAndThePageInfo_whenRecording() {
+        final FieldSelection root = FieldSelection.root("query");
+        final RecordingCursor cursor = new RecordingCursor(root);
+
+        final Connection<String> page =
+                cursor.requiredPage("items", child -> child.requiredScalar("title", LeafType.STRING));
+
+        assertSoftly(softly -> {
+            softly.assertThat(page).isEqualTo(new Connection<>(List.of(""), false, null));
+            softly.assertThat(QueryWriter.write(root).text())
+                    .isEqualTo("query{items{nodes{title} pageInfo{hasNextPage endCursor}}}");
+        });
+    }
+
+    @Test
+    void page_shouldMergeTheItemFields_whenTheSamePageIsReadTwiceWithEqualArguments() {
+        final FieldSelection root = FieldSelection.root("query");
+        final RecordingCursor cursor = new RecordingCursor(root);
+
+        cursor.page(
+                "items",
+                child -> child.requiredScalar("title", LeafType.STRING),
+                Argument.of("labels", "[String!]", List.of("bug")));
+        cursor.page(
+                "items",
+                child -> child.requiredScalar("number", LeafType.INT),
+                Argument.of("labels", "[String!]", List.of("bug")));
+
+        assertThat(QueryWriter.write(root).text())
+                .isEqualTo("query($labels:[String!]){items(labels:$labels){nodes{title number} "
+                        + "pageInfo{hasNextPage endCursor}}}");
+    }
 }

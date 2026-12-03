@@ -598,4 +598,37 @@ class MappingCursorTest {
 
         assertThat(page).isEqualTo(new Connection<>(List.of("a"), true, "c1"));
     }
+
+    @Test
+    void requiredScalar_shouldFail_whenTheValueIsMissing() {
+        final MappingCursor cursor = scalarCursor(LeafType.STRING, "{}");
+
+        final Throwable thrown = catchThrowable(() -> cursor.requiredScalar("value", LeafType.STRING));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("non-null field query.value is null in the response");
+    }
+
+    @Test
+    void requiredPage_shouldSkipNullNodes_whenTheNodesHaveNulls() {
+        final MappingCursor cursor = pageCursor("""
+                {"items":{"nodes":[{"id":"a"},null,{"id":"b"}],"pageInfo":{"hasNextPage":true,"endCursor":"c2"}}}
+                """);
+
+        final Connection<String> page = cursor.requiredPage("items", ID);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of("a", "b"), true, "c2"));
+    }
+
+    @Test
+    void requiredPage_shouldReturnNoItems_whenNodesIsEmpty() {
+        final MappingCursor cursor = pageCursor("""
+                {"items":{"nodes":[],"pageInfo":{"hasNextPage":false,"endCursor":null}}}
+                """);
+
+        final Connection<String> page = cursor.requiredPage("items", ID);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of(), false, null));
+    }
 }

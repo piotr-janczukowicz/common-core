@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.util.HashMap;
@@ -93,5 +94,31 @@ class BranchesTest {
                 OperationPlanner.planQuery(cursor -> table.on(cursor, Pet.class, Cat.class, Cat::meow));
 
         assertThat(planned.document().text()).isEqualTo("query{__typename ... on Cat{meow}}");
+    }
+
+    @Test
+    void on_shouldWriteOneFragmentPerType_whenTwoTypesAreRead() {
+        final Planned<@Nullable String> planned = OperationPlanner.planQuery(cursor -> cursor.object("pet", pet -> {
+            BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow);
+            return BRANCHES.on(pet, Pet.class, Dog.class, dog -> dog.cursor().requiredScalar("bark", LeafType.STRING));
+        }));
+
+        assertThat(planned.document().text()).isEqualTo("query{pet{__typename ... on Cat{meow} ... on Dog{bark}}}");
+    }
+
+    @Test
+    void on_shouldReadTheSharedFieldAndTheFragment_whenTheInterfaceHasBoth() {
+        final Planned<@Nullable String> planned = OperationPlanner.planQuery(cursor -> cursor.object(
+                "pet",
+                pet -> pet.requiredScalar("name", LeafType.STRING) + ":"
+                        + BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow)));
+
+        final String text =
+                planned.map(MAPPER.readTree("{\"pet\":{\"name\":\"Tom\",\"__typename\":\"Cat\",\"meow\":\"purr\"}}"));
+
+        assertSoftly(softly -> {
+            softly.assertThat(planned.document().text()).isEqualTo("query{pet{name __typename ... on Cat{meow}}}");
+            softly.assertThat(text).isEqualTo("Tom:purr");
+        });
     }
 }
