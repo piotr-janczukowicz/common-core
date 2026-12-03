@@ -47,6 +47,15 @@ class GraphQLResponseTest {
     }
 
     @Test
+    void errors_shouldBeEmpty_whenTheErrorListIsEmpty() {
+        final GraphQLResponse response = read("{\"data\":{\"viewer\":{\"login\":\"octocat\"}},\"errors\":[]}");
+
+        final List<GraphQLError> errors = response.errors();
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
     void requireData_shouldReturnTheData_whenPresent() {
         final GraphQLResponse response = read("{\"data\":{\"viewer\":{\"login\":\"octocat\"}}}");
 

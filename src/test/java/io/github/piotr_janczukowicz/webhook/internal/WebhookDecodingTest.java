@@ -16,6 +16,9 @@ import java.util.Map;
 import nl.altindag.log.LogCaptor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JsonPointer;
 import tools.jackson.core.StreamReadConstraints;
@@ -81,36 +84,37 @@ class WebhookDecodingTest {
     }
 
     @Test
-    void decode_shouldGiveTheFamilysUnknownRecord_whenTheSelectorValueIsUnknownOrNotText() {
+    void decode_shouldGiveTheFamilysUnknownRecord_whenTheSelectorValueIsUnknownMissingOrNotText() {
         final byte[] future = bytes("{\"object\":{\"kind\":\"future\"}}");
         final byte[] number = bytes("{\"object\":{\"kind\":7}}");
+        final byte[] none = bytes("{\"object\":{}}");
 
         final Event unknown = decoding.decode("issues", future).event();
-        final Event missing = decoding.decode("issues", number).event();
+        final Event notText = decoding.decode("issues", number).event();
+        final Event missing = decoding.decode("issues", none).event();
 
         assertSoftly(softly -> {
             softly.assertThat(unknown)
                     .isEqualTo(new UnknownAction("future", Map.of("object", Map.of("kind", "future"))));
-            softly.assertThat(missing).isEqualTo(new UnknownAction(null, Map.of("object", Map.of("kind", 7))));
+            softly.assertThat(notText).isEqualTo(new UnknownAction(null, Map.of("object", Map.of("kind", 7))));
+            softly.assertThat(missing).isEqualTo(new UnknownAction(null, Map.of("object", Map.of())));
         });
     }
 
-    @Test
-    void decode_shouldGiveTheUnknownEvent_whenTheHeaderIsUnknownOrMissing() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " ", "Ping", "PING", "ping ", "star"})
+    void decode_shouldGiveTheUnknownEvent_whenTheHeaderIsUnknownOrMissing(final @Nullable String header) {
         final byte[] body = bytes("{\"a\":1}");
 
-        final Event unknown = decoding.decode("star", body).event();
-        final Event missing = decoding.decode(null, body).event();
+        final Event event = decoding.decode(header, body).event();
 
-        assertSoftly(softly -> {
-            softly.assertThat(unknown).isEqualTo(new Unknown("star", Map.of("a", 1)));
-            softly.assertThat(missing).isEqualTo(new Unknown(null, Map.of("a", 1)));
-        });
+        assertThat(event).isEqualTo(new Unknown(header, Map.of("a", 1)));
     }
 
     @Test
     void decode_shouldFallBackWithTheMissingProperty_whenARequiredPropertyIsMissing() {
-        final byte[] body = bytes("{\"hooks\":[]}");
+        final byte[] body = bytes("{\"hooks\":[],\"note\":\"secret-value\"}");
 
         final DecodedDelivery<Event> decoded;
         try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
@@ -120,10 +124,12 @@ class WebhookDecodingTest {
         }
 
         assertSoftly(softly -> {
-            softly.assertThat(decoded.event()).isEqualTo(new Unknown("ping", Map.of("hooks", List.of())));
+            softly.assertThat(decoded.event())
+                    .isEqualTo(new Unknown("ping", Map.of("hooks", List.of(), "note", "secret-value")));
             softly.assertThat(decoded.fallbackReason())
                     .contains("Missing required creator property")
-                    .contains("zen");
+                    .contains("zen")
+                    .doesNotContain("secret-value");
         });
     }
 
@@ -206,13 +212,14 @@ class WebhookDecodingTest {
 
     @Test
     void decode_shouldRefuse_whenTheBodyIsNotJson() {
-        final byte[] body = bytes("{not json");
+        final byte[] body = bytes("secret-token-in-a-bad-body");
 
         final Throwable thrown = catchThrowable(() -> decoding.decode("ping", body));
 
         assertThat(thrown)
                 .isInstanceOf(Failed.class)
                 .hasMessageContaining("not JSON")
+                .hasMessageNotContaining("secret-token")
                 .hasCauseInstanceOf(Exception.class);
     }
 
