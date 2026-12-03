@@ -98,6 +98,15 @@ public abstract class AbstractWebhookServerExampleTest {
      */
     protected abstract String selectedLine();
 
+    /**
+     * Returns the lines the example printed since the test started.
+     *
+     * @return the lines, in order
+     */
+    protected final List<String> printed() {
+        return printed;
+    }
+
     @BeforeEach
     final void startServer() throws IOException {
         server = start(printed::add);
@@ -179,7 +188,15 @@ public abstract class AbstractWebhookServerExampleTest {
         assertThat(status).isEqualTo(405);
     }
 
-    private int post(final Map<String, String> headers, final byte[] body) throws IOException {
+    /**
+     * Posts a body to the example.
+     *
+     * @param headers the request headers
+     * @param body the request body
+     * @return the status of the answer
+     * @throws IOException if the request fails
+     */
+    protected final int post(final Map<String, String> headers, final byte[] body) throws IOException {
         return send("POST", headers, body);
     }
 
