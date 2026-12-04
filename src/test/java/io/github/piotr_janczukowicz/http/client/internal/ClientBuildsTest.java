@@ -1,0 +1,158 @@
+package io.github.piotr_janczukowicz.http.client.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
+import io.github.piotr_janczukowicz.http.HttpHeaders;
+import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.http.client.HttpCallEvent;
+import io.github.piotr_janczukowicz.http.client.HttpClient;
+import io.github.piotr_janczukowicz.http.client.HttpException;
+import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
+import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.test.http.HttpResponses;
+import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
+import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import nl.altindag.log.LogCaptor;
+import org.junit.jupiter.api.Test;
+
+@UnitTest
+class ClientBuildsTest {
+
+    private static final URI BASE = URI.create("https://api.example.test/v1/");
+
+    @Test
+    void constructor_shouldRejectInstantiation_whenCalledViaReflection() throws Exception {
+        final Constructor<ClientBuilds> constructor = ClientBuilds.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+
+        final Throwable thrown = catchThrowable(constructor::newInstance);
+
+        assertThat(thrown).hasCauseInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void http_shouldWireTheGuardTheMapperTheAuthAndTheObservers_whenAllAreGiven() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.response(200, "", "X-Seen", "1"));
+        final AtomicReference<HttpHeaders> observed = new AtomicReference<>();
+        final List<HttpCallEvent> events = new ArrayList<>();
+        final HttpClient.Builder builder = ClientBuilds.http(
+                scripted.transport(),
+                BASE,
+                HttpHeaders.of("X-Default", "d"),
+                new HttpOriginGuard(BASE),
+                HttpException::from,
+                AuthenticationProviders.bearer("token"),
+                observed::set,
+                events::add);
+
+        try (HttpClient client = builder.build()) {
+            client.execute(HttpCall.get("/ping"));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(scripted.request(0).headers().get("X-Default")).hasValue("d");
+            softly.assertThat(scripted.request(0).headers().get("Authorization"))
+                    .hasValue("Bearer token");
+            softly.assertThat(observed.get().get("X-Seen")).hasValue("1");
+            softly.assertThat(events).hasSize(1);
+        });
+    }
+
+    @Test
+    void http_shouldBuildWithoutACallObserver_whenNoneIsGiven() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.ok(""));
+        final HttpClient.Builder builder = ClientBuilds.http(
+                scripted.transport(),
+                BASE,
+                HttpHeaders.empty(),
+                new HttpOriginGuard(BASE),
+                HttpException::from,
+                AuthenticationProviders.none(),
+                headers -> {},
+                null);
+
+        final HttpResponse response;
+        try (HttpClient client = builder.build()) {
+            response = client.execute(HttpCall.get("/ping"));
+        }
+
+        assertThat(response.statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void build_shouldReturnTheClientAndLogTheBuild_whenTheSupplierSucceeds() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final String client;
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
+            captor.setLogLevelToDebug();
+            client = ClientBuilds.build(scripted.transport(), "Sample", BASE, () -> "client");
+            logs = captor.getDebugLogs();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(client).isEqualTo("client");
+            softly.assertThat(scripted.isClosed()).isFalse();
+            softly.assertThat(logs)
+                    .singleElement()
+                    .asString()
+                    .contains("Building a Sample client for https://api.example.test");
+        });
+    }
+
+    @Test
+    void build_shouldCloseTheTransportLogAndRethrow_whenTheSupplierRefuses() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+        final Supplier<String> refusing = () -> {
+            throw new IllegalStateException("refused");
+        };
+
+        final Throwable thrown;
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
+            captor.setLogLevelToDebug();
+            thrown = catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", BASE, refusing));
+            logs = captor.getDebugLogs();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("refused");
+            softly.assertThat(scripted.isClosed()).isTrue();
+            softly.assertThat(logs)
+                    .anySatisfy(line -> assertThat(line)
+                            .contains("Building the Sample client failed with")
+                            .contains("refused"));
+        });
+    }
+
+    @Test
+    void build_shouldThrowNullPointerException_whenAnArgumentIsNull() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable transport = catchThrowable(() -> ClientBuilds.build(null, "Sample", BASE, () -> "c"));
+        final Throwable vendor = catchThrowable(() -> ClientBuilds.build(scripted.transport(), null, BASE, () -> "c"));
+        final Throwable baseUri =
+                catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", null, () -> "c"));
+        final Throwable supplier = catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", BASE, null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(transport)
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("transport");
+            softly.assertThat(vendor).isInstanceOf(NullPointerException.class).hasMessageContaining("vendor");
+            softly.assertThat(baseUri).isInstanceOf(NullPointerException.class).hasMessageContaining("baseUri");
+            softly.assertThat(supplier).isInstanceOf(NullPointerException.class).hasMessageContaining("build");
+        });
+    }
+}

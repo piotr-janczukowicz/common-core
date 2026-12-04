@@ -10,8 +10,12 @@ import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
 import io.github.piotr_janczukowicz.http.transport.MutationPacingHttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
+import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Decorator stack of the vendor clients. Outermost first: the conditional cache, retry with rate-limit waits, pacing of
@@ -19,6 +23,8 @@ import java.util.Set;
  * that build vendor clients; it is not part of the API.
  */
 public final class ClientStack {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ClientStack.class);
 
     private ClientStack() {
         throw new UnsupportedOperationException("Utility class");
@@ -63,6 +69,70 @@ public final class ClientStack {
             return new ConditionalCachingHttpTransport(retried, cache, varyingHeaders);
         } catch (final RuntimeException rejected) {
             base.close();
+            throw rejected;
+        }
+    }
+
+    /**
+     * Stacks the decorators over {@code base} as {@link #assemble(HttpTransport, HttpTransportConfiguration,
+     * RetryConfiguration, RateLimitDetector, Duration, ConditionalCacheConfiguration, Set, RetryLayer)} does, and logs
+     * the stack at debug level, and a refusal as well. The log shows the base URI without its query or user info.
+     *
+     * @param base transport at the bottom of the stack, closed with the stack or on a refusal
+     * @param transport limit on requests in flight and the wait for a slot
+     * @param retry retry settings
+     * @param detector recognizes rate-limited responses
+     * @param mutationInterval least time between the starts of two mutations; zero leaves mutations unpaced
+     * @param cache limits of the conditional cache
+     * @param varyingHeaders request header names whose values key the conditional cache
+     * @param retryLayer adds the retry layer over the pacing layer
+     * @param vendor name of the service, for the log
+     * @param baseUri base URI of the client, for the log
+     * @return the top of the stack, which closes {@code base} when it is closed
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if a decorator refuses its settings
+     */
+    public static HttpTransport assemble(
+            final HttpTransport base,
+            final HttpTransportConfiguration transport,
+            final RetryConfiguration retry,
+            final RateLimitDetector detector,
+            final Duration mutationInterval,
+            final ConditionalCacheConfiguration cache,
+            final Set<String> varyingHeaders,
+            final RetryLayer retryLayer,
+            final String vendor,
+            final URI baseUri) {
+        requireNonNull(base, "base");
+        try {
+            requireNonNull(transport, "transport");
+            requireNonNull(retry, "retry");
+            requireNonNull(cache, "cache");
+            requireNonNull(vendor, "vendor");
+            requireNonNull(baseUri, "baseUri");
+        } catch (final RuntimeException rejected) {
+            base.close();
+            throw rejected;
+        }
+        LOG.atDebug()
+                .setMessage("{} client stack for {}: at most {} concurrent request(s), mutation pacing {}, retry"
+                        + " attempts {}, conditional cache {} entries")
+                .addArgument(vendor)
+                .addArgument(() -> HttpUris.describeSafe(baseUri))
+                .addArgument(transport.maxConcurrentRequests())
+                .addArgument(() -> mutationInterval.isZero() ? "off" : mutationInterval)
+                .addArgument(retry.attempts())
+                .addArgument(cache.maxEntries())
+                .log();
+        try {
+            return assemble(base, transport, retry, detector, mutationInterval, cache, varyingHeaders, retryLayer);
+        } catch (final RuntimeException rejected) {
+            LOG.atDebug()
+                    .setMessage("The {} client was refused with {}: {}; the transport is closed")
+                    .addArgument(vendor)
+                    .addArgument(rejected.getClass().getName())
+                    .addArgument(rejected.getMessage())
+                    .log();
             throw rejected;
         }
     }

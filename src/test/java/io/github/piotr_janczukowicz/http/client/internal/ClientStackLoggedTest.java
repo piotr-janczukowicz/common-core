@@ -1,0 +1,141 @@
+package io.github.piotr_janczukowicz.http.client.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
+
+import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
+import io.github.piotr_janczukowicz.http.transport.HttpTransport;
+import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
+import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
+import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
+import io.github.piotr_janczukowicz.http.transport.RetryingHttpTransport;
+import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
+import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import nl.altindag.log.LogCaptor;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@UnitTest
+class ClientStackLoggedTest {
+
+    private static final URI BASE = URI.create("https://api.example.test/v1/?token=secret");
+
+    @Test
+    void assemble_shouldLogTheStackWithoutTheQuery_whenDebugIsOn() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientStack.class)) {
+            captor.setLogLevelToDebug();
+            assemble(scripted, Duration.ZERO, RetryingHttpTransport::new).close();
+            logs = captor.getDebugLogs();
+        }
+
+        assertThat(logs)
+                .singleElement()
+                .asString()
+                .contains("Sample client stack for https://api.example.test")
+                .contains("mutation pacing off")
+                .doesNotContain("secret");
+    }
+
+    @Test
+    void assemble_shouldShowTheMutationInterval_whenOneIsSet() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientStack.class)) {
+            captor.setLogLevelToDebug();
+            assemble(scripted, Duration.ofSeconds(1), RetryingHttpTransport::new)
+                    .close();
+            logs = captor.getDebugLogs();
+        }
+
+        assertThat(logs).singleElement().asString().contains("mutation pacing PT1S");
+    }
+
+    @Test
+    void assemble_shouldLogTheRefusalCloseTheBaseAndRethrow_whenTheRetryLayerRefuses() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown;
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientStack.class)) {
+            captor.setLogLevelToDebug();
+            thrown = catchThrowable(() -> assemble(scripted, Duration.ZERO, (delegate, retry, detector) -> {
+                throw new IllegalStateException("refused");
+            }));
+            logs = captor.getDebugLogs();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("refused");
+            softly.assertThat(scripted.isClosed()).isTrue();
+            softly.assertThat(logs)
+                    .anySatisfy(line -> assertThat(line)
+                            .contains("The Sample client was refused with")
+                            .contains("refused"));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"transport", "retry", "cache", "vendor", "baseUri"})
+    void assemble_shouldCloseTheBaseAndThrowNullPointerException_whenAnArgumentIsNull(final String missing) {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown = catchThrowable(() -> ClientStack.assemble(
+                scripted.transport(),
+                "transport".equals(missing) ? null : HttpTransportConfiguration.defaults(),
+                "retry".equals(missing) ? null : RetryConfiguration.defaults(),
+                RateLimitDetector.defaults(),
+                Duration.ZERO,
+                "cache".equals(missing) ? null : ConditionalCacheConfiguration.defaults(),
+                Set.of(),
+                RetryingHttpTransport::new,
+                "vendor".equals(missing) ? null : "Sample",
+                "baseUri".equals(missing) ? null : BASE));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining(missing);
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void assemble_shouldThrowNullPointerException_whenTheBaseIsNull() {
+        final Throwable thrown = catchThrowable(() -> ClientStack.assemble(
+                null,
+                HttpTransportConfiguration.defaults(),
+                RetryConfiguration.defaults(),
+                RateLimitDetector.defaults(),
+                Duration.ZERO,
+                ConditionalCacheConfiguration.defaults(),
+                Set.of(),
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("base");
+    }
+
+    private static HttpTransport assemble(
+            final ScriptedTransport scripted, final Duration mutationInterval, final ClientStack.RetryLayer layer) {
+        return ClientStack.assemble(
+                scripted.transport(),
+                HttpTransportConfiguration.defaults(),
+                RetryConfiguration.defaults(),
+                RateLimitDetector.defaults(),
+                mutationInterval,
+                ConditionalCacheConfiguration.defaults(),
+                Set.of(),
+                layer,
+                "Sample",
+                BASE);
+    }
+}
