@@ -13,6 +13,9 @@ module common.core {
             io.github.piotr_janczukowicz.githubgraphqlclient,
             io.github.piotr_janczukowicz.gitlabgraphqlclient;
     exports io.github.piotr_janczukowicz.pagination;
+    exports io.github.piotr_janczukowicz.pagination.internal to
+            io.github.piotr_janczukowicz.githubclient,
+            io.github.piotr_janczukowicz.gitlabclient;
     exports io.github.piotr_janczukowicz.util;
     exports io.github.piotr_janczukowicz.json;
     exports io.github.piotr_janczukowicz.json.jackson;
