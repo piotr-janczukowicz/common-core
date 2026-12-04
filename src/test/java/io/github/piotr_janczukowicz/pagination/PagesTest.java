@@ -185,6 +185,22 @@ class PagesTest {
     }
 
     @Test
+    void forEachPage_shouldThrowNullPointerExceptionNamingTheConsumer_whenConsumerIsNull() {
+        final AtomicInteger loads = new AtomicInteger();
+        final TestPage first = page(List.of("a"), unused -> {
+            loads.incrementAndGet();
+            return Optional.empty();
+        });
+
+        final Throwable thrown = catchThrowable(() -> Pages.forEachPage(first, null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("consumer");
+            softly.assertThat(loads).hasValue(0);
+        });
+    }
+
+    @Test
     void checked_shouldReturnCauseWithoutSuppressedSelfReference_whenUnwrapped() {
         final IOException cause = new IOException("boom");
         final UncheckedIOException wrapper = new UncheckedIOException(cause);
