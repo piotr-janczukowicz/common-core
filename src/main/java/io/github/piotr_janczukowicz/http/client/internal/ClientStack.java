@@ -31,52 +31,9 @@ public final class ClientStack {
     }
 
     /**
-     * Stacks the decorators over {@code base}. If a decorator refuses an argument, {@code base} is closed and the
-     * refusal is rethrown.
-     *
-     * @param base transport at the bottom of the stack, closed with the stack or on a refusal
-     * @param transport limit on requests in flight and the wait for a slot
-     * @param retry retry settings
-     * @param detector recognizes rate-limited responses
-     * @param mutationInterval least time between the starts of two mutations; zero leaves mutations unpaced
-     * @param cache limits of the conditional cache
-     * @param varyingHeaders request header names whose values key the conditional cache
-     * @param retryLayer adds the retry layer over the pacing layer
-     * @return the top of the stack, which closes {@code base} when it is closed
-     * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if a decorator refuses its settings
-     */
-    public static HttpTransport assemble(
-            final HttpTransport base,
-            final HttpTransportConfiguration transport,
-            final RetryConfiguration retry,
-            final RateLimitDetector detector,
-            final Duration mutationInterval,
-            final ConditionalCacheConfiguration cache,
-            final Set<String> varyingHeaders,
-            final RetryLayer retryLayer) {
-        requireNonNull(base, "base");
-        try {
-            requireNonNull(transport, "transport");
-            final HttpTransport retried = requireNonNull(retryLayer, "retryLayer")
-                    .apply(
-                            MutationPacingHttpTransport.pacedBy(
-                                    new ConcurrencyLimitingHttpTransport(
-                                            base, transport.maxConcurrentRequests(), transport.maxSlotWait()),
-                                    mutationInterval),
-                            retry,
-                            detector);
-            return new ConditionalCachingHttpTransport(retried, cache, varyingHeaders);
-        } catch (final RuntimeException rejected) {
-            base.close();
-            throw rejected;
-        }
-    }
-
-    /**
-     * Stacks the decorators over {@code base} as {@link #assemble(HttpTransport, HttpTransportConfiguration,
-     * RetryConfiguration, RateLimitDetector, Duration, ConditionalCacheConfiguration, Set, RetryLayer)} does, and logs
-     * the stack at debug level, and a refusal as well. The log shows the base URI without its query or user info.
+     * Stacks the decorators over {@code base} and logs the stack at debug level, and a refusal as well. If a decorator
+     * refuses an argument, {@code base} is closed and the refusal is rethrown. The log shows the base URI without its
+     * query or user info.
      *
      * @param base transport at the bottom of the stack, closed with the stack or on a refusal
      * @param transport limit on requests in flight and the wait for a slot
@@ -125,7 +82,7 @@ public final class ClientStack {
                 .addArgument(cache.maxEntries())
                 .log();
         try {
-            return assemble(base, transport, retry, detector, mutationInterval, cache, varyingHeaders, retryLayer);
+            return stack(base, transport, retry, detector, mutationInterval, cache, varyingHeaders, retryLayer);
         } catch (final RuntimeException rejected) {
             LOG.atDebug()
                     .setMessage("The {} client was refused with {}: {}; the transport is closed")
@@ -133,6 +90,33 @@ public final class ClientStack {
                     .addArgument(rejected.getClass().getName())
                     .addArgument(rejected.getMessage())
                     .log();
+            throw rejected;
+        }
+    }
+
+    private static HttpTransport stack(
+            final HttpTransport base,
+            final HttpTransportConfiguration transport,
+            final RetryConfiguration retry,
+            final RateLimitDetector detector,
+            final Duration mutationInterval,
+            final ConditionalCacheConfiguration cache,
+            final Set<String> varyingHeaders,
+            final RetryLayer retryLayer) {
+        requireNonNull(base, "base");
+        try {
+            requireNonNull(transport, "transport");
+            final HttpTransport retried = requireNonNull(retryLayer, "retryLayer")
+                    .apply(
+                            MutationPacingHttpTransport.pacedBy(
+                                    new ConcurrencyLimitingHttpTransport(
+                                            base, transport.maxConcurrentRequests(), transport.maxSlotWait()),
+                                    mutationInterval),
+                            retry,
+                            detector);
+            return new ConditionalCachingHttpTransport(retried, cache, varyingHeaders);
+        } catch (final RuntimeException rejected) {
+            base.close();
             throw rejected;
         }
     }

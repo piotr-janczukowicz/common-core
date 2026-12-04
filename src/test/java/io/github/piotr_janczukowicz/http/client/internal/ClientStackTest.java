@@ -37,6 +37,7 @@ class ClientStackTest {
     private static final String URL = "https://api.example.test/user";
     private static final String ETAG_VALUE = "W/\"user-1\"";
     private static final String VERSION = "X-Version";
+    private static final URI BASE = URI.create("https://api.example.test/");
 
     @Test
     void assemble_shouldRevalidateTheCachedResponse_whenTheVaryingHeaderIsTheSame() throws Exception {
@@ -108,7 +109,9 @@ class ClientStackTest {
                     seenRetry.set(configuration);
                     seenDetector.set(rateLimitDetector);
                     return delegate;
-                });
+                },
+                "Sample",
+                BASE);
         stack.close();
 
         assertSoftly(softly -> {
@@ -169,7 +172,9 @@ class ClientStackTest {
                 Duration.ZERO,
                 ConditionalCacheConfiguration.defaults(),
                 Set.of(ACCEPT),
-                RetryingHttpTransport::new));
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE));
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(NullPointerException.class);
@@ -187,7 +192,9 @@ class ClientStackTest {
                 Duration.ZERO,
                 ConditionalCacheConfiguration.defaults(),
                 Set.of(ACCEPT),
-                RetryingHttpTransport::new));
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("base");
     }
@@ -214,7 +221,9 @@ class ClientStackTest {
                 mutationInterval,
                 cache,
                 Set.of(ACCEPT, VERSION),
-                RetryingHttpTransport::new);
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE);
     }
 
     private static HttpTransport assembleWith(
@@ -229,7 +238,9 @@ class ClientStackTest {
                 Duration.ZERO,
                 ConditionalCacheConfiguration.defaults(),
                 varyingHeaders,
-                retryLayer);
+                retryLayer,
+                "Sample",
+                BASE);
     }
 
     private static HttpRequest get(final String url, final HttpHeaders headers) {
