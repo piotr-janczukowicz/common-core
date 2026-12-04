@@ -34,6 +34,15 @@ class HttpErrorBodiesTest {
     }
 
     @Test
+    void scrubbedOrNull_shouldScrubTheTextAndKeepNull_whenTheTextMayBeMissing() {
+        assertSoftly(softly -> {
+            softly.assertThat(HttpErrorBodies.scrubbedOrNull("a" + (char) 10 + "b"))
+                    .isEqualTo("a b");
+            softly.assertThat(HttpErrorBodies.scrubbedOrNull(null)).isNull();
+        });
+    }
+
+    @Test
     void cappedBody_shouldReturnNull_whenBodyNullAndCapLongBody() {
         final String longBody = "y".repeat(HttpErrorBodies.MAX_RAW_BODY_CHARS + 5);
 

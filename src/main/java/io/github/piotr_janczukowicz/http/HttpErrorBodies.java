@@ -61,6 +61,16 @@ public final class HttpErrorBodies {
     }
 
     /**
+     * {@link #scrubbed(String)} for a field that may be missing.
+     *
+     * @param text text of a response body, or {@code null}
+     * @return the cleaned form of {@code text}, or {@code null} if {@code text} is {@code null}
+     */
+    public static @Nullable String scrubbedOrNull(final @Nullable String text) {
+        return text == null ? null : scrubbed(text);
+    }
+
+    /**
      * {@code body} cut to {@link #MAX_RAW_BODY_CHARS} characters, never splitting a surrogate pair. An error body can
      * be as large as the transport's response limit, and an exception should not pin that much memory.
      *
