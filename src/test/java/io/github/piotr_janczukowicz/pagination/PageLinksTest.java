@@ -156,4 +156,64 @@ class PageLinksTest {
             softly.assertThat(noLink).isInstanceOf(NullPointerException.class);
         });
     }
+
+    @Test
+    void withQueryParameter_shouldReplaceTheValueInPlaceAndKeepTheRawQuery_whenTheNameIsThere() {
+        final URI uri = PageLinks.withQueryParameter(
+                URI.create("https://api.example.test/v1/g%2Fh/items?a=1&page=3&cursor=ab%2Bc%3D%3D%2Fd%7Ce"),
+                "page",
+                "4");
+
+        assertThat(uri).hasToString("https://api.example.test/v1/g%2Fh/items?a=1&page=4&cursor=ab%2Bc%3D%3D%2Fd%7Ce");
+    }
+
+    @Test
+    void withQueryParameter_shouldDropTheOtherValuesOfTheName_whenTheNameIsRepeated() {
+        final URI uri = PageLinks.withQueryParameter(
+                URI.create("https://api.example.test/items?page=1&a=1&page=2"), "page", "5");
+
+        assertThat(uri).hasToString("https://api.example.test/items?page=5&a=1");
+    }
+
+    @Test
+    void withQueryParameter_shouldAppendTheParameter_whenTheNameIsAbsent() {
+        final URI withQuery =
+                PageLinks.withQueryParameter(URI.create("https://api.example.test/items?a=1"), "page", "2");
+        final URI withoutQuery =
+                PageLinks.withQueryParameter(URI.create("https://api.example.test/items"), "page", "2");
+
+        assertSoftly(softly -> {
+            softly.assertThat(withQuery).hasToString("https://api.example.test/items?a=1&page=2");
+            softly.assertThat(withoutQuery).hasToString("https://api.example.test/items?page=2");
+        });
+    }
+
+    @Test
+    void withQueryParameter_shouldEncodeTheValue_whenItHoldsReservedCharacters() {
+        final URI uri = PageLinks.withQueryParameter(URI.create("https://api.example.test/items"), "q", "a&b=c d");
+
+        assertThat(uri.getRawQuery()).isEqualTo("q=a%26b%3Dc%20d");
+    }
+
+    @Test
+    void withQueryParameter_shouldThrowIllegalArgument_whenUriIsNotHttp() {
+        final Throwable thrown =
+                catchThrowable(() -> PageLinks.withQueryParameter(URI.create("mailto:a@b.test"), "page", "2"));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withQueryParameter_shouldThrowNullPointer_whenAnArgumentIsNull() {
+        final URI uri = URI.create("https://api.example.test/items");
+        final Throwable noUri = catchThrowable(() -> PageLinks.withQueryParameter(null, "page", "2"));
+        final Throwable noName = catchThrowable(() -> PageLinks.withQueryParameter(uri, null, "2"));
+        final Throwable noValue = catchThrowable(() -> PageLinks.withQueryParameter(uri, "page", null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(noUri).isInstanceOf(NullPointerException.class);
+            softly.assertThat(noName).isInstanceOf(NullPointerException.class);
+            softly.assertThat(noValue).isInstanceOf(NullPointerException.class);
+        });
+    }
 }

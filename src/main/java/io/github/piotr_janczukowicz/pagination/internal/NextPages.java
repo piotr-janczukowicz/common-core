@@ -7,7 +7,6 @@ import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.pagination.LinkHeader;
 import io.github.piotr_janczukowicz.pagination.PageLinks;
 import io.github.piotr_janczukowicz.pagination.internal.NextPage.Next;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import org.slf4j.Logger;
@@ -40,9 +39,11 @@ public final class NextPages {
 
     /**
      * Follows the {@code Link} header as {@link #link()} does. A response with no {@code Link} header at all falls back
-     * to a header that names the number of the next page, for a server that may leave the {@code Link} header out. A
-     * response with a {@code Link} header and no {@code rel="next"} is the last page even if the number header names
-     * one, and that is logged as a warning.
+     * to a header that names the number of the next page, for a server that may leave the {@code Link} header out: the
+     * next page is the URI of the page just read with the page parameter set to that number, so every other parameter
+     * of that URI, including one that the server added to a followed link, is kept. A response with a {@code Link}
+     * header and no {@code rel="next"} is the last page even if the number header names one, and that is logged as a
+     * warning.
      *
      * @param header the name of the header that holds the number of the next page
      * @param pageParameter the name of the query parameter that holds the page number
@@ -67,7 +68,7 @@ public final class NextPages {
             if (!hasNextPage) {
                 return Next.end("there is no Link header and " + header + " names no page");
             }
-            return Next.at(read.uriWith(Map.of(pageParameter, String.valueOf(page.getAsInt()))));
+            return Next.at(PageLinks.withQueryParameter(read.uri(), pageParameter, String.valueOf(page.getAsInt())));
         };
     }
 

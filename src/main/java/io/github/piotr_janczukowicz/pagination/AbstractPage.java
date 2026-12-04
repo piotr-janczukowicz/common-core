@@ -91,10 +91,20 @@ public abstract class AbstractPage<T, P extends AbstractPage<T, P>> implements P
     }
 
     /**
-     * Every item of this page and of the pages after it, read eagerly. The number of pages is limited only if
-     * {@link PaginationConfiguration#maxPages()} is set, so set it when the server is not trusted.
+     * Every item of this page and of the pages after it, read eagerly. Afterwards {@link #next()} on this page throws,
+     * because the walk has moved past it.
      *
-     * @return all the items
+     * <p><strong>Unbounded by default:</strong> unless {@link PaginationConfiguration#maxPages()} is set, this follows
+     * every page and holds all items in memory, and it costs one request per page, which counts against a rate limit. A
+     * large list can hold thousands of items, and a heap that is too small fails with an {@link OutOfMemoryError}
+     * rather than a library exception. Set {@code maxPages}, or use {@link #stream()} with {@code limit}, or step
+     * through the pages with {@link #next()}, to bound the work.
+     *
+     * <p><strong>All or nothing:</strong> if a later page fails, the exception is thrown and the items of the pages
+     * already read are discarded. To keep them, read page by page with {@link #forEachPage(Consumer)} or
+     * {@link #next()}.
+     *
+     * @return all the items, a copy that cannot be changed
      * @throws IllegalStateException if the walk has moved past this page
      * @throws IOException if a request fails
      */
@@ -106,6 +116,13 @@ public abstract class AbstractPage<T, P extends AbstractPage<T, P>> implements P
     /**
      * The items of this page and of the pages after it, requested lazily. A failure to load a page surfaces as an
      * {@link java.io.UncheckedIOException} from the stream operation.
+     *
+     * <p>Pages are requested as the stream is consumed, so {@code limit} or a short-circuiting terminal operation stops
+     * further requests. Without one the stream walks every page, which is unbounded unless
+     * {@link PaginationConfiguration#maxPages()} is set.
+     *
+     * <p>Consuming the stream advances the walk, so a second {@code stream()} on this same page throws once the first
+     * has moved past it: take the items from the first stream, or start a new walk.
      *
      * @return a sequential stream of items
      * @throws IllegalStateException if the walk has moved past this page
@@ -128,7 +145,11 @@ public abstract class AbstractPage<T, P extends AbstractPage<T, P>> implements P
     }
 
     /**
-     * Passes this page and the pages after it to {@code consumer}.
+     * Passes this page and the pages after it to {@code consumer}. Afterwards {@link #next()} on this page throws,
+     * because the walk has moved past it.
+     *
+     * <p>{@code consumer} must not step the walk itself: it must not call {@link #next()}, {@link #all()},
+     * {@link #stream()}, {@link #pages()} or this method on any page of the walk.
      *
      * @param consumer receives each page in order
      * @throws NullPointerException if {@code consumer} is {@code null}

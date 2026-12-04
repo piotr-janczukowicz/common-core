@@ -4,6 +4,11 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import okhttp3.HttpUrl;
 
 public final class PageLinks {
 
@@ -84,6 +89,56 @@ public final class PageLinks {
         }
         final String basePath = withTrailingSlash(base.normalize().getPath());
         return withTrailingSlash(link.normalize().getPath()).startsWith(basePath);
+    }
+
+    /**
+     * Sets one query parameter of {@code uri} and leaves the rest of the URI as it is: the path and the other query
+     * parameters keep their encoded form and their order. The value replaces the first parameter of that name in place
+     * and removes the others; a name that is not in the query is appended.
+     *
+     * @param uri absolute HTTP(S) URI, such as the URI a page was read from
+     * @param name the decoded name of the parameter
+     * @param value the decoded value, which is encoded here
+     * @return the URI with the parameter set
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL
+     */
+    public static URI withQueryParameter(final URI uri, final String name, final String value) {
+        requireNonNull(uri, "uri");
+        requireNonNull(name, "name");
+        requireNonNull(value, "value");
+        final HttpUrl url = HttpUrl.get(uri);
+        if (url == null) {
+            throw new IllegalArgumentException("uri must be an absolute HTTP(S) URL");
+        }
+        final String pair = HttpUrl.get("http://pair.invalid")
+                .newBuilder()
+                .addQueryParameter(name, value)
+                .build()
+                .encodedQuery();
+        final List<String> parts = new ArrayList<>();
+        boolean isSet = false;
+        final String current = url.encodedQuery();
+        for (final String part : current == null ? new String[0] : current.split("&", -1)) {
+            if (isNamed(part, name)) {
+                if (!isSet) {
+                    parts.add(pair);
+                    isSet = true;
+                }
+            } else {
+                parts.add(part);
+            }
+        }
+        if (!isSet) {
+            parts.add(pair);
+        }
+        return url.newBuilder().encodedQuery(String.join("&", parts)).build().uri();
+    }
+
+    private static boolean isNamed(final String part, final String name) {
+        final int equals = part.indexOf('=');
+        final String rawName = equals < 0 ? part : part.substring(0, equals);
+        return URLDecoder.decode(rawName, StandardCharsets.UTF_8).equals(name);
     }
 
     private static String withTrailingSlash(final String path) {

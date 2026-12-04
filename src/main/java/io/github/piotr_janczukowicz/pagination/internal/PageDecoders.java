@@ -6,7 +6,6 @@ import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.json.JsonType;
-import io.github.piotr_janczukowicz.json.JsonTypes;
 import io.github.piotr_janczukowicz.util.ListUtils;
 import java.util.List;
 import java.util.OptionalInt;
@@ -86,27 +85,6 @@ public final class PageDecoders {
             final Integer total = totalCount == null ? null : totalCount.apply(wrapper);
             return new PageBody<>(ListUtils.orEmpty(items.apply(wrapper)), total, null);
         };
-    }
-
-    /**
-     * A body that is a JSON object holding the array of items.
-     *
-     * @param type the class of the object
-     * @param items takes the items out of the object; {@code null} becomes an empty list
-     * @param totalCount takes the total out of the object, or {@code null} if the object has none; it may return
-     *     {@code null} when the body leaves the total out
-     * @return the decoder
-     * @param <T> type of an item
-     * @param <W> type of the object
-     * @throws NullPointerException if {@code type} or {@code items} is {@code null}
-     */
-    // The body may leave the total out, so the extractor returns null; ToIntFunction cannot express that.
-    @SuppressWarnings("java:S4276")
-    public static <T, W> PageDecoder<T, Void> wrapped(
-            final Class<W> type,
-            final Function<W, @Nullable List<T>> items,
-            final @Nullable Function<W, @Nullable Integer> totalCount) {
-        return wrapped(JsonTypes.of(requireNonNull(type, TYPE)), items, totalCount);
     }
 
     private static <T> PageBody<T, Void> arrayBody(

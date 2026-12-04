@@ -96,6 +96,31 @@ class NextPagesTest {
         assertThat(next).isEqualTo(Next.at(URI.create(API + "/items?page=7")));
     }
 
+    @Test
+    void linkThenHeader_shouldReplaceThePageParameter_whenTheUriOfThePageHoldsOne() {
+        final PageRead<String> read = read(
+                HttpResponses.response(200, "", "X-Next", "4"),
+                URI.create(API + "/items?page=3&per_page=20&q=a%2Fb"),
+                1,
+                1,
+                1,
+                10);
+
+        final Next next = NextPages.<String>linkThenHeader("X-Next", "page").after(read);
+
+        assertThat(next).isEqualTo(Next.at(URI.create(API + "/items?page=4&per_page=20&q=a%2Fb")));
+    }
+
+    @Test
+    void linkThenHeader_shouldAddThePageParameter_whenTheUriOfThePageHasNone() {
+        final PageRead<String> read =
+                read(HttpResponses.response(200, "", "X-Next", "2"), URI.create(API + "/items?q=a"), 1, 1, 1, 10);
+
+        final Next next = NextPages.<String>linkThenHeader("X-Next", "page").after(read);
+
+        assertThat(next).isEqualTo(Next.at(URI.create(API + "/items?q=a&page=2")));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "  ", "0", "-1", "abc", "1.5", "99999999999999999999"})
     void linkThenHeader_shouldEnd_whenTheHeaderIsNotAPositiveWholeNumber(final String value) {
@@ -221,10 +246,20 @@ class NextPagesTest {
             final int firstPage,
             final int itemsSeen,
             final int perPage) {
+        return read(response, CURRENT, pageCount, firstPage, itemsSeen, perPage);
+    }
+
+    private static PageRead<String> read(
+            final HttpResponse response,
+            final URI uri,
+            final int pageCount,
+            final int firstPage,
+            final int itemsSeen,
+            final int perPage) {
         return new PageRead<>(
                 response,
                 "body",
-                CURRENT,
+                uri,
                 pageCount,
                 itemsSeen,
                 firstPage,

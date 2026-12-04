@@ -118,7 +118,8 @@ class PageDecodersTest {
     void wrapped_shouldGiveNoItemsAndNoTotal_whenTheObjectHasNeither() {
         final HttpResponse response = HttpResponses.ok("{}");
 
-        final PageBody<TestItem, Void> body = PageDecoders.wrapped(TestItemList.class, TestItemList::items, null)
+        final PageBody<TestItem, Void> body = PageDecoders.wrapped(
+                        JsonTypes.of(TestItemList.class), TestItemList::items, null)
                 .decode(response, JSON);
 
         assertSoftly(softly -> {
@@ -129,14 +130,12 @@ class PageDecodersTest {
 
     @Test
     void wrapped_shouldThrowNullPointerException_whenAnArgumentIsNull() {
-        final Throwable type =
-                catchThrowable(() -> PageDecoders.wrapped((Class<TestItemList>) null, TestItemList::items, null));
-        final Throwable items = catchThrowable(() -> PageDecoders.wrapped(TestItemList.class, null, null));
+        final Throwable items =
+                catchThrowable(() -> PageDecoders.wrapped(JsonTypes.of(TestItemList.class), null, null));
         final Throwable jsonType =
                 catchThrowable(() -> PageDecoders.wrapped((JsonType<TestItemList>) null, TestItemList::items, null));
 
         assertSoftly(softly -> {
-            softly.assertThat(type).isInstanceOf(NullPointerException.class).hasMessageContaining("type");
             softly.assertThat(items).isInstanceOf(NullPointerException.class).hasMessageContaining("items");
             softly.assertThat(jsonType).isInstanceOf(NullPointerException.class).hasMessageContaining("type");
         });

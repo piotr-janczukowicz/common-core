@@ -33,6 +33,7 @@ import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import nl.altindag.log.LogCaptor;
@@ -387,6 +388,108 @@ class ListWalksTest {
     }
 
     @Test
+    void next_shouldReplaceThePageOfTheQuery_whenTheRuleFallsBackToTheHeaderAndTheQueryHoldsOne() throws IOException {
+        final ScriptedTransport scripted =
+                ScriptedTransport.replying(page("[{\"id\":1}]", "X-Next", "4"), page("[{\"id\":2}]"));
+
+        final List<TestItem> items;
+        try (HttpClient client = executor(scripted)) {
+            items = start(
+                            client,
+                            PaginationConfiguration.defaults(),
+                            new PageTarget("/items", Map.of("page", List.of("3")), HttpHeaders.empty()),
+                            PageQuery.of(Map.of(), OptionalInt.empty(), true),
+                            shape(),
+                            NextPages.linkThenHeader("X-Next", "page"))
+                    .all();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).extracting(TestItem::id).containsExactly(1L, 2L);
+            softly.assertThat(scripted.request(0).uri().getRawQuery()).isEqualTo("page=3");
+            softly.assertThat(scripted.request(1).uri().getRawQuery()).isEqualTo("page=4");
+        });
+    }
+
+    @Test
+    void next_shouldKeepTheParametersOfTheLinkedPage_whenTheRuleFallsBackToTheHeaderAfterALink() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(
+                page("[{\"id\":1}]", "Link", LinkHeaders.next(API + "/items?page=2&per_page=100&cursor=ab%2Bc")),
+                page("[{\"id\":2}]", "X-Next", "3"),
+                page("[{\"id\":3}]"));
+
+        try (HttpClient client = executor(scripted)) {
+            start(client, "/items", NextPages.linkThenHeader("X-Next", "page")).all();
+        }
+
+        assertThat(scripted.request(2).uri().getRawQuery()).isEqualTo("page=3&per_page=100&cursor=ab%2Bc");
+    }
+
+    @Test
+    void next_shouldResolveARelativeLinkAgainstTheFollowedLink_whenTheWalkContinues() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(
+                page("[{\"id\":1}]", "Link", LinkHeaders.next(API + "/more/list?page=2")),
+                page("[{\"id\":2}]", "Link", LinkHeaders.next("next?page=3")),
+                page("[{\"id\":3}]"));
+
+        try (HttpClient client = executor(scripted)) {
+            start(client, "/items", LINK).all();
+        }
+
+        assertThat(scripted.request(2).uri()).hasToString(API + "/more/next?page=3");
+    }
+
+    @Test
+    void next_shouldRemainRetryable_whenTheDecoderFailsOnALaterPage() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(
+                page("[{\"id\":1}]", "Link", LinkHeaders.next(API + "/items?page=2")),
+                page("{\"id\":2}"),
+                page("[{\"id\":2}]"));
+
+        final Throwable thrown;
+        final Optional<ItemPage> second;
+        final ItemPage first;
+        try (HttpClient client = executor(scripted)) {
+            first = start(client, "/items", LINK);
+            thrown = catchThrowable(first::next);
+            second = first.next();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(JsonDecodeException.class);
+            softly.assertThat(second).isPresent();
+            softly.assertThat(scripted.request(2).uri())
+                    .isEqualTo(scripted.request(1).uri());
+        });
+    }
+
+    @Test
+    void next_shouldReturnEmpty_whenTheMaxPagesAreReadAndThereIsNoNextLink() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(
+                page("[{\"id\":1}]", "Link", LinkHeaders.next(API + "/items?page=2")), page("[{\"id\":2}]"));
+
+        final List<TestItem> items;
+        final Optional<ItemPage> after;
+        try (HttpClient client = executor(scripted)) {
+            final ItemPage first = start(
+                    client,
+                    PaginationConfiguration.builder().maxPages(2).build(),
+                    new PageTarget("/items", Map.of(), HttpHeaders.empty()),
+                    pageQuery(1),
+                    shape(),
+                    LINK);
+            final ItemPage second = first.next().orElseThrow();
+            items = second.items();
+            after = second.next();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly(new TestItem(2));
+            softly.assertThat(after).isEmpty();
+        });
+    }
+
+    @Test
     void stream_shouldNotRequestAPageItDoesNotNeed_whenTheCallerStopsEarly() throws IOException {
         final ScriptedTransport scripted = ScriptedTransport.replying(
                 page("[{\"id\":1},{\"id\":2}]", "Link", LinkHeaders.next(API + "/items?page=2")), page("[{\"id\":3}]"));
@@ -546,7 +649,8 @@ class ListWalksTest {
         final ListShape<Kind, TestItem, Void> offsetShape = ListShape.of(
                         Kind.NONE,
                         Set.of(Kind.CURSOR),
-                        PageDecoders.wrapped(TestItemList.class, TestItemList::items, TestItemList::total),
+                        PageDecoders.wrapped(
+                                JsonTypes.of(TestItemList.class), TestItemList::items, TestItemList::total),
                         PaginationConfiguration.MAX_PER_PAGE)
                 .withoutPerPage();
         final NextPage<PageBody<TestItem, Void>> byOffset = read -> {
@@ -690,7 +794,7 @@ class ListWalksTest {
         final ListShape<Kind, TestItem, Void> wrapped = ListShape.of(
                 Kind.NONE,
                 Set.of(Kind.PAGE),
-                PageDecoders.wrapped(TestItemList.class, TestItemList::items, TestItemList::total),
+                PageDecoders.wrapped(JsonTypes.of(TestItemList.class), TestItemList::items, TestItemList::total),
                 PaginationConfiguration.MAX_PER_PAGE);
 
         final ItemPage first;
