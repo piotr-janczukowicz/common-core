@@ -88,6 +88,15 @@ class ListShapeTest {
     }
 
     @Test
+    void requireSupported_shouldAccept_whenTheShapeSendsNoPageSizeAndTheRequestNamesNone() {
+        final ListShape<Kind, TestItem, Void> shape = WalkFixtures.shape().withoutPerPage();
+
+        final Throwable thrown = catchThrowable(() -> shape.requireSupported(Kind.PAGE, false));
+
+        assertThat(thrown).isNull();
+    }
+
+    @Test
     void withoutPerPage_shouldKeepTheOtherSettings_whenCalled() {
         final ListShape<Kind, TestItem, Void> shape =
                 WalkFixtures.shape().withMaxPerPage(20).withoutPerPage();
