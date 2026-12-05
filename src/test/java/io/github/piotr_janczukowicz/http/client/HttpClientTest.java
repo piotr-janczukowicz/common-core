@@ -149,6 +149,19 @@ class HttpClientTest {
     }
 
     @Test
+    void stream_shouldReturnResult_whenTheHandlerReturnsNullAndClosingFails() throws IOException {
+        when(transport.stream(any()))
+                .thenReturn(HttpStreamResponse.streaming(
+                        HttpStatus.OK.code(), HttpHeaders.empty(), failingToClose(new IOException("close failed"))));
+
+        try (final HttpClient client = client()) {
+            final Void result = client.stream(HttpCall.get("/zip"), response -> null);
+
+            assertThat(result).isNull();
+        }
+    }
+
+    @Test
     void stream_shouldKeepHandlerFailureAndSuppressCloseFailure_whenBothFail() throws IOException {
         final IOException closeFailure = new IOException("close failed");
         final IllegalStateException handlerFailure = new IllegalStateException("handler failed");

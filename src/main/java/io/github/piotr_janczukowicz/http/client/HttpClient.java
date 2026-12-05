@@ -137,7 +137,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             observeFailure(sent, started, failure);
             throw failure;
         }
-        @Nullable T handled = null;
+        @Nullable Handled<T> handled = null;
         try (HttpStreamResponse response = exchange.response()) {
             observeResponse(sent, started, response.statusCode(), response.headers());
             if (isObserved(call, exchange.isSanitized(), response.headers())) {
@@ -146,8 +146,8 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             if (!response.isSuccessful()) {
                 throw errorMapper.map(call.method(), response.bufferedResponse(), exchange.uri());
             }
-            handled = handler.handle(response);
-            return handled;
+            handled = new Handled<>(handler.handle(response));
+            return handled.result();
         } catch (final IOException failure) {
             // The handler has returned its result, so a failing close of the finished body does not undo it.
             if (handled == null) {
@@ -159,7 +159,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
                     .addArgument(sent.url()::describeSafe)
                     .addArgument(failure.getClass().getName())
                     .log();
-            return handled;
+            return handled.result();
         }
     }
 
@@ -591,4 +591,6 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             AuthenticationProvider auth,
             Consumer<HttpHeaders> responseHeadersObserver,
             @Nullable HttpCallObserver callObserver) {}
+
+    private record Handled<T>(T result) {}
 }
