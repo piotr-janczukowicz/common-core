@@ -24,6 +24,7 @@ class WireOptionsTest {
             softly.assertThat(retry.waits().defaultBackoff()).isEqualTo(Duration.ZERO);
             softly.assertThat(retry.waits().maxBackoff()).isEqualTo(Duration.ofMillis(1));
             softly.assertThat(retry.waits().maxRateLimitWait()).isEqualTo(Duration.ofSeconds(2));
+            softly.assertThat(retry.jitter().clockSkewMargin()).isEqualTo(Duration.ZERO);
             softly.assertThat(retry.attempts().maxRateLimitAttempts()).isEqualTo(2);
         });
     }

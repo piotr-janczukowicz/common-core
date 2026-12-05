@@ -61,7 +61,8 @@ public record WireOptions(
 
     /**
      * A retry configuration builder without waits: rate-limit waits and jitter are zero, backoff is at most one
-     * millisecond, and a rate limit that asks for more than two seconds is not waited for.
+     * millisecond, the clock skew margin is zero, and a rate limit that asks for more than two seconds is not waited
+     * for.
      *
      * @return a builder to adjust
      */
@@ -72,6 +73,7 @@ public record WireOptions(
                 .defaultBackoff(Duration.ZERO)
                 .maxBackoff(Duration.ofMillis(1))
                 .maxRateLimitWait(Duration.ofSeconds(2))
+                .clockSkewMargin(Duration.ZERO)
                 .maxRateLimitAttempts(2);
     }
 
