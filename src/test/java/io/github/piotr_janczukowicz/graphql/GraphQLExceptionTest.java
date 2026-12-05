@@ -68,6 +68,6 @@ class GraphQLExceptionTest {
 
         final Throwable thrown = catchThrowable(() -> new Refused(errors));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessage("errors must not be null");
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("errors must not be null");
     }
 }

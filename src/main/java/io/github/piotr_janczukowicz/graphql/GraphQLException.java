@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.graphql;
 
 import java.io.Serial;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,7 +23,8 @@ public abstract class GraphQLException extends RuntimeException {
      * Creates the exception. Its message is the message of the first error, followed by the number of the others.
      *
      * @param errors the errors of the response, in the order the server sent them
-     * @throws IllegalArgumentException if {@code errors} is {@code null} or empty
+     * @throws NullPointerException if {@code errors} is {@code null}
+     * @throws IllegalArgumentException if {@code errors} is empty
      */
     protected GraphQLException(final List<GraphQLError> errors) {
         super(describe(errors));
@@ -39,8 +41,9 @@ public abstract class GraphQLException extends RuntimeException {
     }
 
     private static String describe(final @Nullable List<GraphQLError> errors) {
-        if (errors == null || errors.isEmpty()) {
-            throw new IllegalArgumentException("errors must not be " + (errors == null ? "null" : "empty"));
+        Objects.requireNonNull(errors, "errors must not be null");
+        if (errors.isEmpty()) {
+            throw new IllegalArgumentException("errors must not be empty");
         }
         final String first = errors.getFirst().message();
         return errors.size() == 1 ? first : first + " (and " + (errors.size() - 1) + " more)";
