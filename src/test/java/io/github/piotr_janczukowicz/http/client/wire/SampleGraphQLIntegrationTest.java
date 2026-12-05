@@ -61,11 +61,6 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Override
-    protected PlainClient clientWithoutRateLimitWaits(final URI server, final String token) {
-        return client(server, token, PaginationConfiguration.defaults());
-    }
-
-    @Override
     protected StubHttpServer.StubResponse rateLimitedResponse() {
         return PlainWireVendor.INSTANCE.rateLimited(Duration.ZERO, Instant.now(), 0);
     }

@@ -181,4 +181,50 @@ class HttpCallTest {
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no API path");
     }
+
+    @Test
+    void asReadOnly_shouldKeepEveryOtherPart_whenTheCallHasABody() {
+        final HttpCall call = HttpCall.post("/graphql", HttpBody.of(new byte[] {1}))
+                .withQueryValues(Map.of("a", List.of("b")))
+                .withHeader("X-Test", "1");
+
+        final HttpCall readOnly = call.asReadOnly();
+
+        assertSoftly(softly -> {
+            softly.assertThat(readOnly.readOnly()).isTrue();
+            softly.assertThat(call.readOnly()).isFalse();
+            softly.assertThat(readOnly.method()).isEqualTo(call.method());
+            softly.assertThat(readOnly.target()).isEqualTo(call.target());
+            softly.assertThat(readOnly.query()).isEqualTo(call.query());
+            softly.assertThat(readOnly.headers()).isEqualTo(call.headers());
+            softly.assertThat(readOnly.body()).isEqualTo(call.body());
+        });
+    }
+
+    @Test
+    void with_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        final HttpCall call = HttpCall.post("/graphql").asReadOnly();
+
+        assertSoftly(softly -> {
+            softly.assertThat(call.withHeader("X-Test", "1").readOnly()).isTrue();
+            softly.assertThat(call.withHeaders(HttpHeaders.of("X-Test", "1")).readOnly())
+                    .isTrue();
+            softly.assertThat(call.withBody(HttpBody.of(new byte[] {1})).readOnly())
+                    .isTrue();
+            softly.assertThat(call.withQuery(Map.of("a", "b")).readOnly()).isTrue();
+            softly.assertThat(call.withQueryValues(Map.of("a", List.of("b"))).readOnly())
+                    .isTrue();
+        });
+    }
+
+    @Test
+    void factories_shouldNotBeReadOnly_whenTheCallIsBuilt() {
+        assertSoftly(softly -> {
+            softly.assertThat(HttpCall.get("/a").readOnly()).isFalse();
+            softly.assertThat(HttpCall.post("/a").readOnly()).isFalse();
+            softly.assertThat(HttpCall.of(HttpMethod.GET, URI.create("https://api.example.test/a"))
+                            .readOnly())
+                    .isFalse();
+        });
+    }
 }

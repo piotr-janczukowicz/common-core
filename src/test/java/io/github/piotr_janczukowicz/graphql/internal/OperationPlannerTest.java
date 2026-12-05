@@ -35,6 +35,22 @@ class OperationPlannerTest {
     }
 
     @Test
+    void planQuery_shouldBeAQuery_whenPlanned() {
+        final Planned<String> planned = ROOTS.planQuery(root ->
+                root.cursor().requiredObject("viewer", viewer -> viewer.requiredScalar("login", LeafType.STRING)));
+
+        assertThat(planned.isQuery()).isTrue();
+    }
+
+    @Test
+    void planMutation_shouldNotBeAQuery_whenPlanned() {
+        final Planned<String> planned = ROOTS.planMutation(root ->
+                root.cursor().requiredObject("close", payload -> payload.requiredScalar("id", LeafType.STRING)));
+
+        assertThat(planned.isQuery()).isFalse();
+    }
+
+    @Test
     void of_shouldRefuseNull_whenAFactoryIsNull() {
         assertSoftly(softly -> {
             softly.assertThat(catchThrowable(() -> OperationPlanner.of(null, MutationRoot::new)))

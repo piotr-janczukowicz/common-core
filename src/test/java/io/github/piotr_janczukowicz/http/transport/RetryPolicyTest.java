@@ -13,6 +13,7 @@ import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
 import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
+import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
 import io.github.piotr_janczukowicz.test.http.RateLimitDetectors;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -53,6 +54,8 @@ class RetryPolicyTest {
     private static final Clock FIXED_CLOCK = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC);
     private static final HttpRequest GET = new HttpRequest(HttpMethod.GET, API_URI, HttpHeaders.empty(), null);
     private static final HttpRequest POST = new HttpRequest(HttpMethod.POST, API_URI, HttpHeaders.empty(), null);
+    private static final HttpRequest READ_ONLY_POST =
+            new HttpRequest(HttpMethod.POST, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, null, true);
 
     private static final IOException IO_FAILURE = new IOException("connection lost");
 
@@ -582,6 +585,47 @@ class RetryPolicyTest {
 
         assertThat(policy(RetryConfiguration.defaults()).serverErrorDelay(POST, unavailable, 1))
                 .isEmpty();
+    }
+
+    @Test
+    void serverErrorDelay_shouldRetry_whenAReadOnlyPostGets502() {
+        final HttpResponse badGateway = new HttpResponse(HttpStatus.BAD_GATEWAY.code(), HttpHeaders.empty(), null);
+
+        assertThat(policy(RetryConfiguration.defaults()).serverErrorDelay(READ_ONLY_POST, badGateway, 1))
+                .isPresent();
+    }
+
+    @Test
+    void serverErrorDelay_shouldNotRetry_whenAPostIsNotReadOnly() {
+        final HttpResponse badGateway = new HttpResponse(HttpStatus.BAD_GATEWAY.code(), HttpHeaders.empty(), null);
+
+        assertThat(policy(RetryConfiguration.defaults()).serverErrorDelay(POST, badGateway, 1))
+                .isEmpty();
+    }
+
+    @Test
+    void serverErrorDelay_shouldNotRetry_whenAReadOnlyPostGets502AndGetIsNotRetried() {
+        final RetryPolicy policy = policy(RetryConfiguration.builder()
+                .retriedMethods(Set.of(HttpMethod.HEAD))
+                .build());
+        final HttpResponse badGateway = new HttpResponse(HttpStatus.BAD_GATEWAY.code(), HttpHeaders.empty(), null);
+
+        assertThat(policy.serverErrorDelay(READ_ONLY_POST, badGateway, 1)).isEmpty();
+    }
+
+    @Test
+    void afterIoFailure_shouldRetry_whenAReadOnlyPostFailsToRead() {
+        assertThat(policy(RetryConfiguration.defaults()).afterIoFailure(READ_ONLY_POST, IO_FAILURE, 1))
+                .isPresent();
+    }
+
+    @Test
+    void afterIoFailure_shouldNotRetry_whenAReadOnlyPostFailsToReadAndGetIsNotRetried() {
+        final RetryPolicy policy = policy(RetryConfiguration.builder()
+                .retriedMethods(Set.of(HttpMethod.HEAD))
+                .build());
+
+        assertThat(policy.afterIoFailure(READ_ONLY_POST, IO_FAILURE, 1)).isEmpty();
     }
 
     @Test

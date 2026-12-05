@@ -47,7 +47,7 @@ public final class OperationPlanner<Q, M> {
      * @throws IllegalStateException when the same field is selected twice with different arguments
      */
     public <R extends @Nullable Object> Planned<R> planQuery(final Function<Q, R> selection) {
-        return plan("query", cursor -> selection.apply(query.apply(cursor)));
+        return plan(true, cursor -> selection.apply(query.apply(cursor)));
     }
 
     /**
@@ -60,17 +60,17 @@ public final class OperationPlanner<Q, M> {
      * @throws IllegalStateException when the same field is selected twice with different arguments
      */
     public <R extends @Nullable Object> Planned<R> planMutation(final Function<M, R> selection) {
-        return plan("mutation", cursor -> selection.apply(mutation.apply(cursor)));
+        return plan(false, cursor -> selection.apply(mutation.apply(cursor)));
     }
 
     @SuppressWarnings("ReturnValueIgnored") // Only the fields the selection reads are recorded.
     private static <R extends @Nullable Object> Planned<R> plan(
-            final String operation, final Function<Cursor, R> selection) {
-        final FieldSelection root = FieldSelection.root(operation);
+            final boolean query, final Function<Cursor, R> selection) {
+        final FieldSelection root = FieldSelection.root(query ? "query" : "mutation");
         selection.apply(new RecordingCursor(root));
         if (root.isEmpty()) {
             throw new IllegalArgumentException("selection reads no field: " + root.path());
         }
-        return new Planned<>(selection, root, QueryWriter.write(root));
+        return new Planned<>(selection, root, QueryWriter.write(root), query);
     }
 }

@@ -396,7 +396,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         final Authentication authentication = hasOwnCredentials(call) ? null : authentication();
         final HttpHeaders headers = buildHeaders(call.headers(), authentication);
         final String credentialId = authentication == null ? ownCredentialId(call) : authentication.identity();
-        return new HttpRequest(call.method(), url, headers, call.body(), credentialId);
+        return new HttpRequest(call.method(), url, headers, call.body(), credentialId, call.readOnly());
     }
 
     private boolean hasOwnCredentials(final HttpCall call) {

@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * the interval holds across threads that share this transport: a caller whose request is due too early waits, in
  * arrival order, and the lock is not held while the delegate runs, so a slow request does not delay the next start
  * beyond the interval. Requests with other methods (GET and HEAD by default) pass through at once and are not counted
- * as starts.
+ * as starts. So does a {@linkplain HttpRequest#readOnly() read-only} request, whatever its method.
  *
  * <p>Put this decorator above a {@link ConcurrencyLimitingHttpTransport} and below a retrying transport. The pause then
  * happens before a request slot is taken, and retries are paced too. The pause is not a retry, so it does not use up
@@ -164,7 +164,7 @@ public final class MutationPacingHttpTransport implements HttpTransport {
     }
 
     private void awaitStartIfPaced(final HttpRequest request) throws IOException {
-        if (methods.contains(request.method())) {
+        if (!request.readOnly() && methods.contains(request.method())) {
             awaitStart();
         }
     }

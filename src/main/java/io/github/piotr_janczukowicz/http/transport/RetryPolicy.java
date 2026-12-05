@@ -20,6 +20,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
@@ -155,7 +156,7 @@ final class RetryPolicy {
         requireNonNull(response, RESPONSE);
         if (attempt >= attempts.maxServerErrorAttempts()
                 || retryable.retriedStatuses().isEmpty()
-                || isNotRetryableMethod(request.method())
+                || isNotRetryable(request)
                 || !retryable.retriedStatuses().contains(response.statusCode())) {
             return Optional.empty();
         }
@@ -182,7 +183,7 @@ final class RetryPolicy {
         if (attempt >= attempts.maxIoAttempts()
                 || !retryable.retryIoExceptions()
                 || isNeverRetried(failure)
-                || (isNotRetryableMethod(request.method()) && !isConnectFailure(failure))) {
+                || (isNotRetryable(request) && !isConnectFailure(failure))) {
             return Optional.empty();
         }
         return Optional.of(withJitter(backoffForAttempt(attempt)));
@@ -407,8 +408,9 @@ final class RetryPolicy {
         return failure instanceof ConnectException || failure instanceof NoRouteToHostException;
     }
 
-    private boolean isNotRetryableMethod(final HttpMethod method) {
-        return !retryable.retriedMethods().contains(method);
+    private boolean isNotRetryable(final HttpRequest request) {
+        final Set<HttpMethod> methods = retryable.retriedMethods();
+        return !methods.contains(request.method()) && !(request.readOnly() && methods.contains(HttpMethod.GET));
     }
 
     private Duration withJitter(final Duration base) {

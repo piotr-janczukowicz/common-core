@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Sends planned operations to one GraphQL endpoint and maps their responses. A document that carries an upload is sent
- * as a multipart request, every other one as JSON.
+ * as a multipart request, every other one as JSON. The call of a query is marked {@linkplain HttpCall#readOnly()
+ * read-only}, the call of a mutation is not.
  */
 public final class OperationSender {
 
@@ -67,7 +68,7 @@ public final class OperationSender {
      */
     public <R extends @Nullable Object> R send(final Planned<R> planned) throws IOException {
         final GraphQLResponse response =
-                GraphQLResponse.read(caller.send(call(planned.document())).requireBodyBytes());
+                GraphQLResponse.read(caller.send(call(planned)).requireBodyBytes());
         final List<GraphQLError> errors = response.errors();
         if (!errors.isEmpty()) {
             throw failure.apply(errors);
@@ -95,10 +96,11 @@ public final class OperationSender {
                 .mapBytes(bytes -> new String(bytes, StandardCharsets.UTF_8), String::new);
     }
 
-    private HttpCall call(final QueryDocument document) {
-        if (MultipartRequest.hasUploads(document)) {
-            return caller.multipart(endpoint.get(), MultipartRequest.toForm(document, this::toJson));
-        }
-        return caller.json(endpoint.get(), document.requestBody());
+    private HttpCall call(final Planned<?> planned) {
+        final QueryDocument document = planned.document();
+        final HttpCall call = MultipartRequest.hasUploads(document)
+                ? caller.multipart(endpoint.get(), MultipartRequest.toForm(document, this::toJson))
+                : caller.json(endpoint.get(), document.requestBody());
+        return planned.isQuery() ? call.asReadOnly() : call;
     }
 }

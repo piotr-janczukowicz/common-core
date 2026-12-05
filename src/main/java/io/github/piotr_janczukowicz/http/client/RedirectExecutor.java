@@ -277,7 +277,7 @@ final class RedirectExecutor {
         final HttpHeaders nextHeaders = keepsBody ? sent : sent.without(CONTENT_TYPE, BODY_HEADERS);
         // The identity belongs to the credentials, which a cross-origin hop does not carry.
         final String credentialId = leftOrigin ? null : current.credentialId();
-        return new HttpRequest(nextMethod, nextUrl, nextHeaders, nextBody, credentialId);
+        return new HttpRequest(nextMethod, nextUrl, nextHeaders, nextBody, credentialId, current.readOnly());
     }
 
     // The allowlist keeps credentials out. The media type and encoding of a body that goes along describe the entity,

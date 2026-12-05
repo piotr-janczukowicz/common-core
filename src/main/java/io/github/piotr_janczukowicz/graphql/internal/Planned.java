@@ -15,11 +15,17 @@ public final class Planned<R extends @Nullable Object> {
     private final Function<Cursor, R> replay;
     private final FieldSelection root;
     private final QueryDocument document;
+    private final boolean query;
 
-    Planned(final Function<Cursor, R> replay, final FieldSelection root, final QueryDocument document) {
+    Planned(
+            final Function<Cursor, R> replay,
+            final FieldSelection root,
+            final QueryDocument document,
+            final boolean query) {
         this.replay = replay;
         this.root = root;
         this.document = document;
+        this.query = query;
     }
 
     /**
@@ -39,5 +45,14 @@ public final class Planned<R extends @Nullable Object> {
      */
     public R map(final JsonNode data) {
         return replay.apply(new MappingCursor(data, root));
+    }
+
+    /**
+     * Whether this operation is a query rather than a mutation.
+     *
+     * @return {@code true} for a query
+     */
+    boolean isQuery() {
+        return query;
     }
 }

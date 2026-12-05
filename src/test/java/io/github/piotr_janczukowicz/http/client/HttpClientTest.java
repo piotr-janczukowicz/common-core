@@ -542,4 +542,21 @@ class HttpClientTest {
             });
         }
     }
+
+    @Test
+    void execute_shouldSendAReadOnlyRequest_whenTheCallIsReadOnly() throws IOException {
+        when(transport.execute(any())).thenReturn(new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null));
+
+        try (final HttpClient client = client()) {
+            client.execute(HttpCall.post("/graphql").asReadOnly());
+            client.execute(HttpCall.post("/graphql"));
+        }
+
+        final ArgumentCaptor<HttpRequest> sent = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(transport, times(2)).execute(sent.capture());
+        assertSoftly(softly -> {
+            softly.assertThat(sent.getAllValues().getFirst().readOnly()).isTrue();
+            softly.assertThat(sent.getAllValues().getLast().readOnly()).isFalse();
+        });
+    }
 }

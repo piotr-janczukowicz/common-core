@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static io.github.piotr_janczukowicz.http.HttpStatus.BAD_GATEWAY;
 import static io.github.piotr_janczukowicz.http.HttpStatus.OK;
+import static io.github.piotr_janczukowicz.http.HttpStatus.SERVICE_UNAVAILABLE;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -23,6 +24,7 @@ import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +38,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 /**
  * What every GraphQL client does: it posts the document of a query, a page or a mutation to the endpoint of the vendor
  * client, maps the response, follows the pages of a connection lazily, fails on a response with errors, retries a
- * rate-limited request and does not retry a server failure. A subclass gives the client and one query, one connection
- * (also with filter arguments) and one mutation, each with its request and the {@code data} of its response.
+ * rate-limited request and a query after a server failure, and does not retry a mutation after one. A query is not
+ * paced as a mutation is. A subclass gives the client and one query, one connection (also with filter arguments) and
+ * one mutation, each with its request and the {@code data} of its response.
  *
  * <p>All subclasses in one JVM share {@link #HTTP} and run one after another.
  *
@@ -53,6 +56,7 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
     protected static final StubHttpServer HTTP = new StubHttpServer();
 
     private static final String TOKEN = "test-token";
+    private static final Duration MUTATION_INTERVAL = Duration.ofSeconds(2);
     private static final String ERROR = "{\"message\":\"not found\",\"path\":[\"items\",0]}";
     private static final GraphQLError ERROR_VALUE =
             new GraphQLError("not found", List.of("items", "0"), null, Map.of());
@@ -69,7 +73,8 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
 
     /**
      * Creates a vendor client from the settings of a wire test. The default honours only the token and the pagination;
-     * a subclass that maps more of the options, for example through a {@code WireVendor}, overrides it.
+     * a subclass overrides it to map the retry settings and the mutation interval as well, which the retry and pacing
+     * tests rely on.
      *
      * @param server the root of the server, without a path
      * @param options the settings of the client
@@ -103,15 +108,6 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
      * @return the GraphQL client
      */
     protected abstract G ofCaller(C client, @Nullable PaginationConfiguration pagination);
-
-    /**
-     * Creates a vendor client that retries a rate-limited request at once instead of waiting.
-     *
-     * @param server the root of the server, without a path
-     * @param token the bearer token the client sends
-     * @return the client, which the test closes
-     */
-    protected abstract C clientWithoutRateLimitWaits(URI server, String token);
 
     /**
      * Returns the answer of the vendor to a request that exceeds a rate limit, with the headers that make the client
@@ -450,7 +446,7 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
         stubResponses(rateLimitedResponse(), jsonResponse(data(queryData())));
 
         final Object result;
-        try (C client = clientWithoutRateLimitWaits(HTTP.baseUri(), TOKEN)) {
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
             result = query(of(client));
         }
 
@@ -461,19 +457,105 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
     }
 
     @Test
-    protected final void query_shouldNotRetry_whenTheServerFails() throws Exception {
+    protected final void mutate_shouldRetry_whenTheFirstAnswerIsRateLimited() throws Exception {
+        stubResponses(rateLimitedResponse(), jsonResponse(data(mutationData())));
+
+        final Object result;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            result = mutate(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(mutationResult());
+            HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void query_shouldRetry_whenTheServerFailsOnce() throws Exception {
         stubResponses(status(BAD_GATEWAY), jsonResponse(data(queryData())));
 
+        final Object result;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            result = query(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(queryResult());
+            HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void mutate_shouldNotRetry_whenTheServerFails() throws Exception {
+        stubResponses(status(BAD_GATEWAY), jsonResponse(data(mutationData())));
+
         final Throwable thrown;
-        try (C client = clientWithoutRateLimitWaits(HTTP.baseUri(), TOKEN)) {
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
             final G graphql = of(client);
 
-            thrown = catchThrowable(() -> query(graphql));
+            thrown = catchThrowable(() -> mutate(graphql));
         }
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isNotNull();
             HTTP.verifyRequested(POST, path(), 1);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldContinue_whenAPageFailsOnceWithAServerError() throws Exception {
+        stubResponses(
+                jsonResponse(pageOf(true, "c2", "a", "b")),
+                status(SERVICE_UNAVAILABLE),
+                jsonResponse(pageOf(false, null, "c")));
+
+        final List<String> items;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            items = paginate(of(client), Paging.first(2)).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a", "b", "c");
+            HTTP.verifyRequested(POST, path(), 3);
+        });
+    }
+
+    @Test
+    protected final void query_shouldNotBePaced_whenTheClientPacesMutations() throws Exception {
+        stub(data(queryData()));
+
+        try (C client = client(HTTP.baseUri(), pacing())) {
+            final G graphql = of(client);
+            query(graphql);
+            query(graphql);
+        }
+
+        final List<StubHttpServer.RecordedRequest> requests = HTTP.requests();
+        assertSoftly(softly -> {
+            softly.assertThat(requests).hasSize(2);
+            softly.assertThat(Duration.between(
+                            requests.get(0).receivedAt(), requests.get(1).receivedAt()))
+                    .isLessThan(MUTATION_INTERVAL.dividedBy(2));
+        });
+    }
+
+    @Test
+    protected final void mutate_shouldBePaced_whenTheClientPacesMutations() throws Exception {
+        stub(data(mutationData()));
+
+        try (C client = client(HTTP.baseUri(), pacing())) {
+            final G graphql = of(client);
+            mutate(graphql);
+            mutate(graphql);
+        }
+
+        final List<StubHttpServer.RecordedRequest> requests = HTTP.requests();
+        assertSoftly(softly -> {
+            softly.assertThat(requests).hasSize(2);
+            softly.assertThat(Duration.between(
+                            requests.get(0).receivedAt(), requests.get(1).receivedAt()))
+                    .isGreaterThanOrEqualTo(MUTATION_INTERVAL.minusMillis(100));
         });
     }
 
@@ -762,6 +844,20 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
 
     private static String data(final String data) {
         return "{\"data\":" + data + "}";
+    }
+
+    private static WireOptions pacing() {
+        final WireOptions defaults = WireOptions.defaults();
+        return new WireOptions(
+                defaults.token(),
+                defaults.pagination(),
+                defaults.maxResponseBytes(),
+                defaults.connectTimeout(),
+                defaults.responseTimeout(),
+                defaults.maxConcurrentRequests(),
+                defaults.maxSlotWait(),
+                MUTATION_INTERVAL,
+                defaults.retry());
     }
 
     private static PaginationConfiguration perPage(final int perPage) {

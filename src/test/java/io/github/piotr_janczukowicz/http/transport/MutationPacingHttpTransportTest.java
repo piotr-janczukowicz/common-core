@@ -9,6 +9,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
+import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
 import io.github.piotr_janczukowicz.testsupport.MutableClock;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -38,6 +39,13 @@ class MutationPacingHttpTransportTest {
     private static final Instant START = Instant.parse("2026-10-14T10:00:00Z");
     private static final HttpRequest POST_REQUEST = request(HttpMethod.POST);
     private static final HttpRequest GET_REQUEST = request(HttpMethod.GET);
+    private static final HttpRequest READ_ONLY_POST_REQUEST = new HttpRequest(
+            HttpMethod.POST,
+            ParsedUrl.of(URI.create("https://api.example.test/graphql")),
+            HttpHeaders.empty(),
+            null,
+            null,
+            true);
     private static final int CONCURRENT_CALLERS = 8;
     private static final int WAIT_SECONDS = 10;
 
@@ -56,6 +64,48 @@ class MutationPacingHttpTransportTest {
             softly.assertThat(sleeper.sleeps).isEmpty();
             softly.assertThat(delegate.calls()).isEqualTo(3);
         });
+    }
+
+    @Test
+    void execute_shouldNotWait_whenTheRequestIsReadOnly() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final ScriptedTransport delegate = ScriptedTransport.replying().withClock(clock);
+        final MutationPacingHttpTransport transport = paced(delegate.transport(), clock, sleeper);
+
+        transport.execute(READ_ONLY_POST_REQUEST);
+        transport.execute(READ_ONLY_POST_REQUEST);
+
+        assertSoftly(softly -> {
+            softly.assertThat(sleeper.sleeps).isEmpty();
+            softly.assertThat(delegate.calls()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void stream_shouldNotWait_whenTheRequestIsReadOnly() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final MutationPacingHttpTransport transport =
+                paced(ScriptedTransport.replying().withClock(clock).transport(), clock, sleeper);
+
+        transport.stream(READ_ONLY_POST_REQUEST);
+        transport.stream(READ_ONLY_POST_REQUEST);
+
+        assertThat(sleeper.sleeps).isEmpty();
+    }
+
+    @Test
+    void execute_shouldNotCountAReadOnlyRequestAsAStart_whenAMutationFollows() throws IOException {
+        final MutableClock clock = new MutableClock(START);
+        final RecordingSleeper sleeper = new RecordingSleeper(clock);
+        final MutationPacingHttpTransport transport =
+                paced(ScriptedTransport.replying().withClock(clock).transport(), clock, sleeper);
+
+        transport.execute(READ_ONLY_POST_REQUEST);
+        transport.execute(POST_REQUEST);
+
+        assertThat(sleeper.sleeps).isEmpty();
     }
 
     @Test

@@ -300,8 +300,9 @@ public record RetryConfiguration(
          * every method regardless; this relies on a transport throwing them only when no byte of the request was sent
          * (see {@link io.github.piotr_janczukowicz.http.transport.HttpTransport#execute}). PUT and DELETE are
          * idempotent by specification but a lost response may hide an applied change, so add them only when that is
-         * acceptable. Rate-limited responses (what the rate-limit detector recognizes) are retried for every method
-         * regardless of this set.
+         * acceptable. A {@linkplain io.github.piotr_janczukowicz.http.HttpRequest#readOnly() read-only} request is
+         * retried like a GET, so it is retried when this set contains GET. Rate-limited responses (what the rate-limit
+         * detector recognizes) are retried for every method regardless of this set.
          *
          * @param retriedMethods methods to retry, not empty when the configuration is built
          * @return this builder

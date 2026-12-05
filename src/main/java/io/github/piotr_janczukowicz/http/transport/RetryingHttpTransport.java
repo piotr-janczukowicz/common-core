@@ -52,7 +52,8 @@ import org.slf4j.LoggerFactory;
  * {@link SocketTimeoutException} (including the {@code timeout} raised when an overall call timeout expires, which is a
  * deadline and not a transient fault), and any failure once the thread is interrupted. A {@link SocketTimeoutException}
  * (connect, read or write inactivity timeout), a connection reset and a plain {@code SSLException} are retried like
- * other I/O failures, that is for GET, HEAD and OPTIONS by default. A {@link java.net.ConnectException} or
+ * other I/O failures, that is for GET, HEAD and OPTIONS by default, and for a {@linkplain HttpRequest#readOnly()
+ * read-only} request of any method whenever GET is among the retried methods. A {@link java.net.ConnectException} or
  * {@link java.net.NoRouteToHostException} means the connection was never opened, so no request byte was sent, and it is
  * retried for every method. A transport below this one must therefore throw these two only when no byte of the request
  * was sent, and give a failure after sending began another type, such as a {@link java.net.SocketException}.

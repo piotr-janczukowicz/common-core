@@ -25,13 +25,16 @@ import org.jspecify.annotations.Nullable;
  * @param credentialId stable identity of the principal the request is sent for, as {@code Authentication.identity()}
  *     gives it, or {@code null} when there is none. It is never a secret: decorators key their per-credential state by
  *     it, through {@link #credentialKey()}, and without it they key by a digest of the {@code Authorization} header
+ * @param readOnly whether the request changes nothing on the server although its method may not be GET; the retry
+ *     decorator then retries it as it retries a GET, and the pacing decorator does not pace it
  */
 public record HttpRequest(
         HttpMethod method,
         ParsedUrl url,
         HttpHeaders headers,
         HttpBody body,
-        @Nullable String credentialId) {
+        @Nullable String credentialId,
+        boolean readOnly) {
 
     private static final String ANONYMOUS = "anonymous";
 
@@ -54,7 +57,7 @@ public record HttpRequest(
     }
 
     /**
-     * Request with a credential identity.
+     * Request with a credential identity that is not read-only.
      *
      * @param method HTTP method
      * @param url request target
@@ -70,6 +73,28 @@ public record HttpRequest(
             final @Nullable HttpHeaders headers,
             final @Nullable HttpBody body,
             final @Nullable String credentialId) {
+        this(method, url, headers, body, credentialId, false);
+    }
+
+    /**
+     * Request with a credential identity and the read-only flag.
+     *
+     * @param method HTTP method
+     * @param url request target
+     * @param headers request headers; {@code null} becomes empty
+     * @param body request body; {@code null} becomes absent
+     * @param credentialId identity of the principal, or {@code null} for none; a blank value is refused
+     * @param readOnly whether the request changes nothing on the server
+     * @throws NullPointerException if {@code method} or {@code url} is {@code null}
+     * @throws IllegalArgumentException if a GET or HEAD request has a body, or {@code credentialId} is blank
+     */
+    public HttpRequest(
+            final HttpMethod method,
+            final ParsedUrl url,
+            final @Nullable HttpHeaders headers,
+            final @Nullable HttpBody body,
+            final @Nullable String credentialId,
+            final boolean readOnly) {
         this.method = requireNonNull(method, "method");
         this.url = requireNonNull(url, "url");
         this.headers = headers == null ? HttpHeaders.empty() : headers;
@@ -78,6 +103,7 @@ public record HttpRequest(
             requireNotBlank(credentialId, "credentialId");
         }
         this.credentialId = credentialId;
+        this.readOnly = readOnly;
         if (this.method.isBodyless() && !this.body.isAbsent()) {
             throw new IllegalArgumentException(this.method + " request must not have a body");
         }

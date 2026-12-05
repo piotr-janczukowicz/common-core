@@ -81,6 +81,15 @@ class OperationSenderTest {
                         .toArray(Argument[]::new)));
     }
 
+    private static Planned<String> planMutation(final Object... arguments) {
+        return CursorPlanner.PLANNER.planMutation(cursor -> cursor.requiredScalar(
+                "login",
+                LeafType.STRING,
+                Stream.of(arguments)
+                        .map(value -> Argument.of("file", "Upload!", value))
+                        .toArray(Argument[]::new)));
+    }
+
     private static HttpResponse ok(final String body) {
         return response(HttpStatus.OK.code(), body);
     }
@@ -108,6 +117,42 @@ class OperationSenderTest {
             softly.assertThat(request.uri()).hasToString("https://api.example.test/graphql");
             softly.assertThat(request.headers().get(CONTENT_TYPE)).hasValue("application/json");
         });
+    }
+
+    @Test
+    void send_shouldMarkTheCallReadOnly_whenTheOperationIsAQuery() throws IOException {
+        when(transport.execute(any())).thenReturn(ok("{\"data\":{\"login\":\"octo\"}}"));
+
+        sender.send(planLogin());
+
+        assertThat(sent().readOnly()).isTrue();
+    }
+
+    @Test
+    void send_shouldNotMarkTheCallReadOnly_whenTheOperationIsAMutation() throws IOException {
+        when(transport.execute(any())).thenReturn(ok("{\"data\":{\"login\":\"octo\"}}"));
+
+        sender.send(planMutation());
+
+        assertThat(sent().readOnly()).isFalse();
+    }
+
+    @Test
+    void send_shouldMarkTheMultipartCallReadOnly_whenAQueryCarriesAnUpload() throws IOException {
+        when(transport.execute(any())).thenReturn(ok("{\"data\":{\"login\":\"octo\"}}"));
+
+        sender.send(planLogin(Upload.of("a.txt", "text/plain", new byte[] {'A'})));
+
+        assertThat(sent().readOnly()).isTrue();
+    }
+
+    @Test
+    void send_shouldNotMarkTheMultipartCallReadOnly_whenAMutationCarriesAnUpload() throws IOException {
+        when(transport.execute(any())).thenReturn(ok("{\"data\":{\"login\":\"octo\"}}"));
+
+        sender.send(planMutation(Upload.of("a.txt", "text/plain", new byte[] {'A'})));
+
+        assertThat(sent().readOnly()).isFalse();
     }
 
     @Test

@@ -216,4 +216,24 @@ class HttpRequestTest {
 
         assertThat(key).isEqualTo("anonymous");
     }
+
+    @Test
+    void constructor_shouldNotBeReadOnly_whenNoFlagIsGiven() {
+        final HttpRequest request = new HttpRequest(HttpMethod.POST, API_URI, HttpHeaders.empty(), null);
+        final HttpRequest withCredential =
+                new HttpRequest(HttpMethod.POST, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "id");
+
+        assertSoftly(softly -> {
+            softly.assertThat(request.readOnly()).isFalse();
+            softly.assertThat(withCredential.readOnly()).isFalse();
+        });
+    }
+
+    @Test
+    void constructor_shouldBeReadOnly_whenTheFlagIsGiven() {
+        final HttpRequest request =
+                new HttpRequest(HttpMethod.POST, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "id", true);
+
+        assertThat(request.readOnly()).isTrue();
+    }
 }
