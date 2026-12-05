@@ -139,7 +139,7 @@ public final class WebhookDecoding<E> {
             vendor.log()
                     .atWarn()
                     .setMessage("Webhook '{}'{} does not fit its record, kept as unknown: {}")
-                    .addArgument(PrintableText.ofNullable(eventName))
+                    .addArgument(DecodeMessage.eventName(eventName))
                     .addArgument(selection(family, value))
                     .addArgument(reason)
                     .log();
@@ -149,7 +149,7 @@ public final class WebhookDecoding<E> {
 
     private static String selection(final WebhookFamily<?> family, final @Nullable String value) {
         final JsonPointer selector = family.selector();
-        return selector == null ? "" : " (" + selector + " '" + PrintableText.ofNullable(value) + "')";
+        return selector == null ? "" : " (" + selector + " '" + DecodeMessage.eventName(value) + "')";
     }
 
     private static String notJson(final JacksonException failure) {

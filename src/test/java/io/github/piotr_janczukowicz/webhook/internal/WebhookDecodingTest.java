@@ -193,6 +193,20 @@ class WebhookDecodingTest {
     }
 
     @Test
+    void decode_shouldLimitTheEventNameInTheLog_whenTheHeaderIsLong() {
+        final String header = "ping" + "z".repeat(5_000);
+        final WebhookDecoding<Event> any =
+                new WebhookDecoding<>(MAPPER, Map.of(header, WebhookFamily.single(Ping.class)), VENDOR, 64);
+        final byte[] body = bytes("{\"hooks\":[]}");
+
+        try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
+            any.decode(header, body);
+
+            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'ping" + "z".repeat(96) + "'");
+        }
+    }
+
+    @Test
     void decode_shouldRefuse_whenTheBodyIsEmpty() {
         final byte[] body = new byte[0];
 
