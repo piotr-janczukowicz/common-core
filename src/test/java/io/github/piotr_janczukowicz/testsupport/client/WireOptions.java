@@ -109,7 +109,7 @@ public record WireOptions(
                 retry);
     }
 
-    WireOptions withMaxResponseBytes(final long maxResponseBytes) {
+    public WireOptions withMaxResponseBytes(final long maxResponseBytes) {
         return new WireOptions(
                 token,
                 pagination,

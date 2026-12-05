@@ -6,6 +6,7 @@ import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static io.github.piotr_janczukowicz.http.HttpStatus.BAD_GATEWAY;
 import static io.github.piotr_janczukowicz.http.HttpStatus.OK;
 import static io.github.piotr_janczukowicz.http.HttpStatus.SERVICE_UNAVAILABLE;
+import static io.github.piotr_janczukowicz.test.http.StubHttpServer.connectionReset;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -16,8 +17,11 @@ import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
 import io.github.piotr_janczukowicz.graphql.GraphQLException;
 import io.github.piotr_janczukowicz.graphql.Paging;
+import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
+import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
+import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer;
 import io.github.piotr_janczukowicz.testsupport.IntegrationTest;
 import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
@@ -25,7 +29,9 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -36,13 +42,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * What every GraphQL client does: it posts the document of a query, a page or a mutation to the endpoint of the vendor
  * client, maps the response, follows the pages of a connection lazily, fails on a response with errors, retries a
  * rate-limited request and a query after a server failure, and does not retry a mutation after one. A query is not
- * paced as a mutation is. A subclass gives the client and one query, one connection (also with filter arguments) and
- * one mutation, each with its request and the {@code data} of its response.
+ * paced as a mutation is. It also pins the failures of the wire: a response that is empty, truncated, not JSON or
+ * without data, an error status of the endpoint, a connection reset, a body over the limit, and a page walk that meets
+ * a failed page, a repeated cursor, a missing cursor or a cursor that is not text. A subclass gives the client and one
+ * query, one connection (also with filter arguments) and one mutation, each with its request and the {@code data} of
+ * its response.
  *
  * <p>All subclasses in one JVM share {@link #HTTP} and run one after another.
  *
@@ -62,6 +76,8 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
     private static final Duration UNREACHABLE_INTERVAL = Duration.ofMinutes(10);
     private static final long HANG_TIMEOUT_SECONDS = 60;
     private static final String ERROR = "{\"message\":\"not found\",\"path\":[\"items\",0]}";
+    private static final String TRICKY_TEXT = "a\"b\\c\nd\u2028\uD83D\uDE00\u00e9";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final GraphQLError ERROR_VALUE =
             new GraphQLError("not found", List.of("items", "0"), null, Map.of());
 
@@ -805,6 +821,239 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
         assertThat(result).isNull();
     }
 
+    @Test
+    protected final void query_shouldFail_whenTheResponseBodyIsEmpty() throws Exception {
+        stubResponses(status(OK));
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("HTTP 200 response has no body");
+    }
+
+    @Test
+    protected final void query_shouldFail_whenTheResponseBodyIsNotJson() throws Exception {
+        stubResponses(status(OK).header(CONTENT_TYPE, "text/html").body(bytes("<html>maintenance</html>")));
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(JacksonException.class);
+    }
+
+    @Test
+    protected final void query_shouldFail_whenTheResponseBodyIsTruncatedJson() throws Exception {
+        stub("{\"data\":{\"viewer\":");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(JacksonException.class);
+    }
+
+    @Test
+    protected final void query_shouldThrowIllegalState_whenTheDataIsNullAndThereAreNoErrors() throws Exception {
+        stub("{\"data\":null}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("the response has no data");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {401, 403, 404, 502})
+    protected final void query_shouldThrowTheHttpException_whenTheEndpointAnswersWithAnErrorStatus(final int code)
+            throws Exception {
+        stubResponses(status(code).header(CONTENT_TYPE, "application/json").body(bytes("{\"message\":\"refused\"}")));
+
+        final Throwable thrown;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(HttpException.class).isNotInstanceOf(GraphQLException.class);
+        assertThat(((HttpException) thrown).statusCode()).isEqualTo(code);
+    }
+
+    @Test
+    protected final void query_shouldRetry_whenTheConnectionIsResetOnce() throws Exception {
+        stubResponses(connectionReset(), jsonResponse(data(queryData())));
+
+        final Object result;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            result = query(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(queryResult());
+            HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void mutate_shouldNotRetry_whenTheConnectionIsReset() throws Exception {
+        stubResponses(connectionReset(), jsonResponse(data(mutationData())));
+
+        final Throwable thrown;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> mutate(graphql));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IOException.class);
+            HTTP.verifyRequested(POST, path(), 1);
+        });
+    }
+
+    @Test
+    protected final void query_shouldReadAnErrorWithoutDetails_whenTheEntryIsEmpty() throws Exception {
+        stub("{\"errors\":[{}]}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(errors(thrown)).containsExactly(new GraphQLError("GraphQL error", List.of(), null, Map.of()));
+    }
+
+    @Test
+    protected final void query_shouldRoundTripTheCursor_whenItHoldsQuotesBackslashesAndUnicode() throws Exception {
+        stub(data(pageData("{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":"
+                + JSON.writeValueAsString(TRICKY_TEXT) + "}}")));
+
+        final Connection<String> page;
+        try (C client = client()) {
+            page = page(of(client), Paging.first(2).after(TRICKY_TEXT));
+        }
+
+        final JsonNode sent = JSON.readTree(HTTP.requests().get(0).bodyText());
+        assertSoftly(softly -> {
+            softly.assertThat(sent.path("variables").path("after").asString()).isEqualTo(TRICKY_TEXT);
+            softly.assertThat(page.endCursor()).isEqualTo(TRICKY_TEXT);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldFailCleanlyAndResume_whenAPageFailsOnEveryAttempt() throws Exception {
+        final int attempts = WireOptions.defaults().retry().attempts().maxServerErrorAttempts();
+        final List<StubHttpServer.StubResponse> responses = new ArrayList<>();
+        responses.add(jsonResponse(pageOf(true, "c2", "a")));
+        for (int i = 0; i < attempts; i++) {
+            responses.add(status(BAD_GATEWAY));
+        }
+        responses.add(jsonResponse(pageOf(false, null, "b")));
+        stubResponses(responses.toArray(StubHttpServer.StubResponse[]::new));
+
+        final List<String> items = new ArrayList<>();
+        final Throwable failure;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            final Iterator<String> iterator =
+                    paginate(of(client), Paging.first(1)).iterator();
+            items.add(iterator.next());
+
+            failure = catchThrowable(iterator::hasNext);
+            while (iterator.hasNext()) {
+                items.add(iterator.next());
+            }
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a", "b");
+            softly.assertThat(failure).isInstanceOf(HttpException.class);
+            HTTP.verifyRequested(POST, path(), attempts + 2);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldFailAfterTheItemsRead_whenTheEndCursorRepeats() throws Exception {
+        stub(pageOf(true, "c2", "a"), pageOf(true, "c2", "b"));
+
+        final List<String> items = new ArrayList<>();
+        final Throwable thrown;
+        try (C client = client()) {
+            final Iterator<String> iterator =
+                    paginate(of(client), Paging.first(1)).iterator();
+            items.add(iterator.next());
+            items.add(iterator.next());
+
+            thrown = catchThrowable(iterator::hasNext);
+        }
+
+        assertThat(items).containsExactly("a", "b");
+        assertThat(thrown).isInstanceOf(PaginationLoopException.class);
+    }
+
+    @Test
+    protected final void paginate_shouldFailAfterTheItemsRead_whenMorePagesFollowButThereIsNoEndCursor()
+            throws Exception {
+        stub(pageOf(true, null, "a"));
+
+        final List<String> items = new ArrayList<>();
+        final Throwable thrown;
+        try (C client = client()) {
+            final Iterator<String> iterator =
+                    paginate(of(client), Paging.first(1)).iterator();
+            items.add(iterator.next());
+
+            thrown = catchThrowable(iterator::hasNext);
+        }
+
+        assertThat(items).containsExactly("a");
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no end cursor");
+    }
+
+    @Test
+    protected final void paginate_shouldFail_whenTheEndCursorIsNotAString() throws Exception {
+        stub(data(pageData("{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":42}}")));
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> paginate(graphql, Paging.first(1)).toList());
+        }
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("is not a string");
+    }
+
+    @Test
+    protected final void query_shouldThrowResponseTooLarge_whenTheBodyExceedsTheLimit() throws Exception {
+        stub("{\"data\":" + queryData() + ",\"padding\":\"" + "x".repeat(500) + "\"}");
+
+        final Throwable thrown;
+        try (C client = client(HTTP.baseUri(), WireOptions.defaults().withMaxResponseBytes(64))) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertThat(thrown).isInstanceOf(ResponseTooLargeException.class);
+    }
+
     private static List<GraphQLError> errors(final Throwable thrown) {
         return ((GraphQLException) thrown).errors();
     }
@@ -825,6 +1074,10 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
 
     private void stubResponses(final StubHttpServer.StubResponse... responses) {
         HTTP.stub(POST, path(), responses);
+    }
+
+    private static byte[] bytes(final String text) {
+        return text.getBytes(StandardCharsets.UTF_8);
     }
 
     private static StubHttpServer.StubResponse jsonResponse(final String body) {
