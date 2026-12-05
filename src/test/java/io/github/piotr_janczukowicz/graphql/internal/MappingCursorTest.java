@@ -259,6 +259,31 @@ class MappingCursorTest {
     }
 
     @Test
+    void page_shouldHaveNoCursor_whenTheEndCursorIsNull() {
+        final MappingCursor cursor = pageCursor("""
+                {"items":{"nodes":[{"id":"a"}],"pageInfo":{"hasNextPage":false,"endCursor":null}}}
+                """);
+
+        final Connection<String> page = cursor.page("items", ID);
+
+        assertThat(page).isEqualTo(new Connection<>(List.of("a"), false, null));
+    }
+
+    @Test
+    void page_shouldFail_whenTheEndCursorIsANumber() {
+        final MappingCursor cursor = pageCursor("""
+                {"items":{"nodes":[{"id":"a"}],"pageInfo":{"hasNextPage":true,"endCursor":42}}}
+                """);
+
+        final Throwable thrown = catchThrowable(() -> cursor.page("items", ID));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("items.pageInfo.endCursor")
+                .hasMessageContaining("not a string");
+    }
+
+    @Test
     void page_shouldFail_whenTheItemSelectionReadsNoField() {
         final RecordingCursor cursor = new RecordingCursor(FieldSelection.root("query"));
 
