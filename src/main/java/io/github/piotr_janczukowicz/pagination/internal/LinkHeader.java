@@ -1,7 +1,8 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.pagination.PaginationException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ import org.jspecify.annotations.Nullable;
  * escapes inside quoted values are not interpreted. A double quote that is never closed is ignored for splitting, so
  * one malformed entry cannot hide a later {@code next}. The first entry that names {@code next} wins.
  */
-public final class LinkHeader {
+final class LinkHeader {
 
     private static final String NEXT = "next";
     private static final String REL = "rel";

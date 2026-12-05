@@ -4,8 +4,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
-import io.github.piotr_janczukowicz.pagination.LinkHeader;
-import io.github.piotr_janczukowicz.pagination.PageLinks;
 import io.github.piotr_janczukowicz.pagination.internal.NextPage.Next;
 import java.util.Optional;
 import java.util.OptionalInt;

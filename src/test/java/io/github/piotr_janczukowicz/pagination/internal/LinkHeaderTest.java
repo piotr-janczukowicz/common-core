@@ -1,8 +1,9 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.piotr_janczukowicz.pagination.PaginationException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import java.util.stream.Stream;

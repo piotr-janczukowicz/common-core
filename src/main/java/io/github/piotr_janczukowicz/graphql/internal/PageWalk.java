@@ -21,9 +21,9 @@ import org.jspecify.annotations.Nullable;
  * Follows the pages of a connection lazily: a page is fetched only when the stream needs its first item, and the end
  * cursor of a page is checked only when the next page is requested.
  *
- * <p>Like {@link io.github.piotr_janczukowicz.pagination.PageWalkGuard} of a REST walk, it fails when {@code maxPages}
- * pages were read and another page is still available, and when an end cursor repeats. The stream is sequential: it
- * cannot be split, so {@code parallel()} does not read pages ahead.
+ * <p>Like the walk of a REST list, it fails when {@code maxPages} pages were read and another page is still available,
+ * and when an end cursor repeats. The stream is sequential: it cannot be split, so {@code parallel()} does not read
+ * pages ahead.
  */
 public final class PageWalk {
 

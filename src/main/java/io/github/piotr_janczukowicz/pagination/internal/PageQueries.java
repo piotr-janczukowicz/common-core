@@ -1,15 +1,17 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtMost;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-public final class PageQueries {
+/** Page size and query helpers of a list walk. */
+final class PageQueries {
 
     private PageQueries() {
         throw new UnsupportedOperationException("Utility class");

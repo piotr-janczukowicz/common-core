@@ -1,9 +1,11 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
+import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -20,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * link that points back at it is caught at once instead of after one extra page. An instance belongs to one walk and is
  * not thread-safe.
  */
-public final class PageWalkGuard {
+final class PageWalkGuard {
 
     private final @Nullable Integer maxPages;
     private final Set<String> followed = new HashSet<>();

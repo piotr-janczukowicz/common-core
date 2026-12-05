@@ -1,9 +1,11 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
+import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import org.junit.jupiter.api.Test;

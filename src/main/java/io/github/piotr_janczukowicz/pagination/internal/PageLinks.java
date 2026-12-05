@@ -1,8 +1,9 @@
-package io.github.piotr_janczukowicz.pagination;
+package io.github.piotr_janczukowicz.pagination.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.pagination.PaginationException;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -10,7 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import okhttp3.HttpUrl;
 
-public final class PageLinks {
+/** Reads and checks the {@code Link rel="next"} URIs that a server names, and sets the page parameter on them. */
+final class PageLinks {
 
     private PageLinks() {
         throw new UnsupportedOperationException("Utility class");
