@@ -31,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -77,24 +78,41 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
         return status(status.code());
     }
 
+    /**
+     * Returns a response that resets the connection. A fault replaces the whole response: the status, headers and body
+     * of the same stub are not sent.
+     *
+     * @return the response
+     */
     public static StubResponse connectionReset() {
         return new StubResponse().connectionReset();
     }
 
+    /**
+     * Returns a response that closes the connection without a status line, as a fault does.
+     *
+     * @return the response
+     */
     public static StubResponse emptyResponse() {
         return new StubResponse().fault(Fault.EMPTY_RESPONSE);
     }
 
+    /**
+     * Returns a response whose chunked body breaks off after the headers, as a fault does.
+     *
+     * @return the response
+     */
     public static StubResponse malformedChunk() {
         return new StubResponse().fault(Fault.MALFORMED_RESPONSE_CHUNK);
     }
 
-    public static StubResponse randomDataThenClose() {
-        return new StubResponse().fault(Fault.RANDOM_DATA_THEN_CLOSE);
-    }
-
+    /**
+     * Creates a server that is another origin than this one: it listens on another port and under another host name.
+     *
+     * @return a server that is not started yet
+     */
     public StubHttpServer secondOrigin() {
-        return new StubHttpServer("localhost");
+        return new StubHttpServer("localhost".equals(bindAddress) ? "127.0.0.1" : "localhost");
     }
 
     public void stub(final HttpMethod method, final String path, final int status) {
@@ -285,7 +303,7 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
     public static final class StubResponse {
 
         private int status = HttpStatus.OK.code();
-        private final Map<String, List<String>> headers = new LinkedHashMap<>();
+        private final Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         private HttpBody body = HttpBody.absent();
         private Duration delay;
         private Duration chunkedDribbleDelay;
@@ -378,16 +396,11 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
             Instant receivedAt) {
 
         public Optional<String> header(final String name) {
-            return headerValues(name).stream().findFirst();
-        }
-
-        public List<String> headerValues(final String name) {
             requireNonNull(name, "name");
             return headers.entrySet().stream()
                     .filter(entry -> entry.getKey().equalsIgnoreCase(name))
                     .findFirst()
-                    .map(Map.Entry::getValue)
-                    .orElse(List.of());
+                    .flatMap(entry -> entry.getValue().stream().findFirst());
         }
 
         public String bodyText() {

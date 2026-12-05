@@ -4,7 +4,6 @@ import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
 import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.emptyResponse;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.malformedChunk;
-import static io.github.piotr_janczukowicz.test.http.StubHttpServer.randomDataThenClose;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -20,8 +19,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -97,6 +99,39 @@ class StubHttpServerTest {
     }
 
     @Test
+    void header_shouldReplaceTheEarlierValue_whenTheNamesDifferInCase() throws Exception {
+        HTTP.stub(GET, "/h", status(200).header("X-RateLimit-Remaining", "5").header("x-ratelimit-remaining", "4"));
+
+        final HttpResponse<String> response = get(HTTP.uri("/h"));
+
+        assertThat(response.headers().allValues("X-RateLimit-Remaining")).containsExactly("4");
+    }
+
+    @Test
+    void header_shouldReplaceEveryValue_whenTheHeaderWasAddedBefore() throws Exception {
+        HTTP.stub(
+                GET,
+                "/h",
+                status(200)
+                        .addHeader("Vary", "Accept")
+                        .addHeader("vary", "Origin")
+                        .header("Vary", "Host"));
+
+        final HttpResponse<String> response = get(HTTP.uri("/h"));
+
+        assertThat(response.headers().allValues("Vary")).containsExactly("Host");
+    }
+
+    @Test
+    void addHeader_shouldAppendToTheHeaderValue_whenTheNamesDifferInCase() throws Exception {
+        HTTP.stub(GET, "/h", status(200).addHeader("Link", "<a>; rel=\"prev\"").addHeader("link", "<b>; rel=\"next\""));
+
+        final HttpResponse<String> response = get(HTTP.uri("/h"));
+
+        assertThat(response.headers().allValues("Link")).containsExactly("<a>; rel=\"prev\"", "<b>; rel=\"next\"");
+    }
+
+    @Test
     void addHeader_shouldSendEveryValue_whenCalledSeveralTimes() throws Exception {
         HTTP.stub(
                 GET,
@@ -141,15 +176,6 @@ class StubHttpServerTest {
             final HttpResponse<String> response = get(HTTP.uri("/fault"));
             assertThat(response.statusCode()).isEqualTo(200);
         });
-
-        assertThat(thrown).isInstanceOf(IOException.class);
-    }
-
-    @Test
-    void randomDataThenClose_shouldFailTheExchange_whenTheStubFaults() {
-        HTTP.stub(GET, "/fault", randomDataThenClose());
-
-        final Throwable thrown = catchThrowable(() -> get(HTTP.uri("/fault")));
 
         assertThat(thrown).isInstanceOf(IOException.class);
     }
@@ -209,7 +235,35 @@ class StubHttpServerTest {
 
     @Test
     void requests_shouldBeEmpty_whenTheServerWasReset() throws Exception {
-        assertThat(HTTP.requests()).isEmpty();
+        HTTP.stub(GET, "/a", 200);
+        get(HTTP.uri("/a"));
+        final int before = HTTP.requests().size();
+
+        HTTP.beforeEach(null);
+
+        assertSoftly(softly -> {
+            softly.assertThat(before).isEqualTo(1);
+            softly.assertThat(HTTP.requests()).isEmpty();
+        });
+    }
+
+    @Test
+    void requests_shouldListTheRequest_whenTheResponseIsStillDelayed() throws Exception {
+        HTTP.stub(POST, "/slow", status(200).delay(Duration.ofSeconds(10)));
+        final HttpRequest post = HttpRequest.newBuilder(HTTP.uri("/slow"))
+                .POST(HttpRequest.BodyPublishers.ofString("payload"))
+                .build();
+
+        final CompletableFuture<HttpResponse<Void>> pending =
+                client.sendAsync(post, HttpResponse.BodyHandlers.discarding());
+        final List<RecordedRequest> listed = awaitRequests(1);
+        final boolean isDone = pending.isDone();
+        pending.cancel(true);
+
+        assertSoftly(softly -> {
+            softly.assertThat(listed).hasSize(1);
+            softly.assertThat(isDone).isFalse();
+        });
     }
 
     @Test
@@ -224,6 +278,16 @@ class StubHttpServerTest {
             softly.assertThat(here.statusCode()).isEqualTo(404);
             softly.assertThat(there.body()).isEqualTo("other");
         });
+    }
+
+    private List<RecordedRequest> awaitRequests(final int count) throws InterruptedException {
+        final Instant giveUp = Instant.now().plus(Duration.ofSeconds(8));
+        List<RecordedRequest> listed = HTTP.requests();
+        while (listed.size() < count && Instant.now().isBefore(giveUp)) {
+            Thread.sleep(10);
+            listed = HTTP.requests();
+        }
+        return listed;
     }
 
     private HttpResponse<String> get(final URI uri) throws IOException, InterruptedException {
