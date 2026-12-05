@@ -135,13 +135,16 @@ public abstract class AbstractClientArchitectureTest {
                 .filter(clazz -> !clazz.isAnnotatedWith(UNIT_TEST)
                         && !clazz.isAnnotatedWith(INTEGRATION_TEST)
                         && !clazz.isAnnotatedWith("org.junit.jupiter.api.Tag"))
+                .filter(clazz -> clazz.getAllRawSuperclasses().stream()
+                        .noneMatch(type -> type.isAnnotatedWith(UNIT_TEST) || type.isAnnotatedWith(INTEGRATION_TEST)))
                 .filter(clazz ->
                         clazz.getAllRawSuperclasses().stream().noneMatch(type -> MAPPING_TEST.equals(type.getName())))
                 .map(JavaClass::getName)
                 .toList();
 
         assertThat(untagged)
-                .as("test classes without @UnitTest, @IntegrationTest, @Tag or the mapping test base")
+                .as(
+                        "test classes without @UnitTest, @IntegrationTest, @Tag, the mapping test base or a tagged superclass")
                 .isEmpty();
     }
 
