@@ -16,7 +16,8 @@ import org.jspecify.annotations.Nullable;
  * token {@code whsec_<base64 key>} and sends the {@code webhook-id}, {@code webhook-timestamp} (seconds since the
  * epoch) and {@code webhook-signature} headers. The signature header holds one or more space-separated entries; an
  * entry {@code v1,<base64>} matches when it is the HMAC of the delivery, and entries of another version are skipped. A
- * timestamp further than the tolerance from the clock is refused, so a captured delivery cannot be replayed later.
+ * timestamp further than the tolerance from the clock is refused, so a captured delivery cannot be replayed after the
+ * tolerance; within it a repeat passes, and only a service that remembers the {@code webhook-id} can tell.
  *
  * <p>It is thread-safe.
  */
