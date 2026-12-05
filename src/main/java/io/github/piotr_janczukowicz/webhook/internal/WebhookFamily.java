@@ -44,15 +44,6 @@ public final class WebhookFamily<E> {
     }
 
     /**
-     * The one record of a family without a selector.
-     *
-     * @return the record, or {@code null} for a family with a selector
-     */
-    public @Nullable Class<? extends E> single() {
-        return single;
-    }
-
-    /**
      * A family whose record the value of a selector picks.
      *
      * @param selector the pointer of the selector in the body, such as {@code /action}
@@ -75,11 +66,20 @@ public final class WebhookFamily<E> {
     }
 
     /**
+     * The one record of a family without a selector.
+     *
+     * @return the record, or {@code null} for a family with a selector
+     */
+    @Nullable Class<? extends E> singleRecord() {
+        return single;
+    }
+
+    /**
      * The pointer of the selector.
      *
      * @return the pointer, or {@code null} for a family of one record
      */
-    public @Nullable JsonPointer selector() {
+    @Nullable JsonPointer selector() {
         return selector;
     }
 
@@ -89,7 +89,7 @@ public final class WebhookFamily<E> {
      * @param value the selector value, or {@code null} when the body has none
      * @return the record, or {@code null} when the value is unknown or missing
      */
-    public @Nullable Class<? extends E> record(final @Nullable String value) {
+    @Nullable Class<? extends E> record(final @Nullable String value) {
         return value == null ? null : records.get(value);
     }
 
@@ -103,7 +103,7 @@ public final class WebhookFamily<E> {
      * @param unknownEvent builds the vendor's unknown event from the event header and the body
      * @return the unknown event of this family
      */
-    public E unknown(
+    E unknown(
             final @Nullable String eventName,
             final @Nullable String value,
             final Map<String, Object> payload,

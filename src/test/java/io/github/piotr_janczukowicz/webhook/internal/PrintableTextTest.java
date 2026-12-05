@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.webhook.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
-import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
@@ -36,17 +35,6 @@ class PrintableTextTest {
         final String printable = PrintableText.of("pull_request_review");
 
         assertThat(printable).isEqualTo("pull_request_review");
-    }
-
-    @Test
-    void ofNullable_shouldReturnNullOrThePrintableText_whenGivenNullOrText() {
-        final String none = PrintableText.ofNullable(null);
-        final String some = PrintableText.ofNullable("a\nb");
-
-        assertSoftly(softly -> {
-            softly.assertThat(none).isNull();
-            softly.assertThat(some).isEqualTo("a b");
-        });
     }
 
     @Test

@@ -10,8 +10,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.type.TypeFactory;
 
 /**
- * One delivery {@link WebhookDecoding} decoded: the typed event, the body as a map (built on first use, once) and why a
- * known record fell back to an unknown one. Not thread-safe: it belongs to the call that decoded it.
+ * One delivery {@link WebhookDecoding} decoded: the typed event, the value of the event header, the body as a map
+ * (built on first use, once) and why a known record fell back to an unknown one. Not thread-safe: it belongs to the
+ * call that decoded it.
  *
  * @param <E> the root type of the vendor's events
  */
@@ -22,13 +23,15 @@ public final class DecodedDelivery<E> {
 
     private final JsonMapper mapper;
     private final JsonNode root;
+    private final @Nullable String eventName;
     private @Nullable Map<String, Object> payload;
     private @Nullable E event;
     private @Nullable String fallbackReason;
 
-    DecodedDelivery(final JsonMapper mapper, final JsonNode root) {
+    DecodedDelivery(final JsonMapper mapper, final JsonNode root, final @Nullable String eventName) {
         this.mapper = mapper;
         this.root = root;
+        this.eventName = eventName;
     }
 
     /**
@@ -38,6 +41,15 @@ public final class DecodedDelivery<E> {
      */
     public E event() {
         return requireNonNull(event, "event");
+    }
+
+    /**
+     * The value of the event header, as sent.
+     *
+     * @return the value, or {@code null} when there was no event header
+     */
+    public @Nullable String eventName() {
+        return eventName;
     }
 
     /**

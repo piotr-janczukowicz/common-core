@@ -25,7 +25,7 @@ class WebhookFamilyTest {
         final WebhookFamily<Event> family = WebhookFamily.single(Ping.class);
 
         assertSoftly(softly -> {
-            softly.assertThat(family.single()).isEqualTo(Ping.class);
+            softly.assertThat(family.singleRecord()).isEqualTo(Ping.class);
             softly.assertThat(family.selector()).isNull();
             softly.assertThat(family.record("opened")).isNull();
         });
@@ -37,7 +37,7 @@ class WebhookFamilyTest {
                 WebhookFamily.selected(ACTION, Map.of("opened", Opened.class), UnknownAction::new);
 
         assertSoftly(softly -> {
-            softly.assertThat(family.single()).isNull();
+            softly.assertThat(family.singleRecord()).isNull();
             softly.assertThat(family.selector()).isEqualTo(ACTION);
             softly.assertThat(family.record("opened")).isEqualTo(Opened.class);
             softly.assertThat(family.record("closed")).isNull();

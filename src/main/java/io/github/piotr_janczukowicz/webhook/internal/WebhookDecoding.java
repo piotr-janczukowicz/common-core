@@ -44,7 +44,7 @@ public final class WebhookDecoding<E> {
      * @param mapper the vendor's mapper
      * @param families the family of each event header value; the map is copied
      * @param vendor what differs between vendors
-     * @param maxBodyBytes the largest body the vendor sends, positive
+     * @param maxBodyBytes the largest body to accept, positive
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code maxBodyBytes} is not positive
      */
@@ -86,12 +86,12 @@ public final class WebhookDecoding<E> {
      */
     public DecodedDelivery<E> decode(final @Nullable String eventName, final byte[] body) {
         final JsonNode root = parse(eventName, body);
-        final DecodedDelivery<E> decoded = new DecodedDelivery<>(mapper, root);
+        final DecodedDelivery<E> decoded = new DecodedDelivery<>(mapper, root, eventName);
         final WebhookFamily<E> family = eventName == null ? null : families.get(eventName);
         if (family == null) {
             return decoded.with(vendor.unknownEvent().apply(eventName, decoded.payload()), null);
         }
-        final Class<? extends E> single = family.single();
+        final Class<? extends E> single = family.singleRecord();
         if (single != null) {
             return read(single, family, root, eventName, null, decoded);
         }

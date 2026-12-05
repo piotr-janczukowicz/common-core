@@ -101,6 +101,21 @@ class WebhookDecodingTest {
         });
     }
 
+    @Test
+    void decode_shouldKeepTheEventName_whenTheDeliveryIsDecoded() {
+        final byte[] body = bytes("{\"zen\":\"z\"}");
+
+        final DecodedDelivery<Event> known = decoding.decode("ping", body);
+        final DecodedDelivery<Event> unknown = decoding.decode("star", body);
+        final DecodedDelivery<Event> unnamed = decoding.decode(null, body);
+
+        assertSoftly(softly -> {
+            softly.assertThat(known.eventName()).isEqualTo("ping");
+            softly.assertThat(unknown.eventName()).isEqualTo("star");
+            softly.assertThat(unnamed.eventName()).isNull();
+        });
+    }
+
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", " ", "Ping", "PING", "ping ", "star"})
