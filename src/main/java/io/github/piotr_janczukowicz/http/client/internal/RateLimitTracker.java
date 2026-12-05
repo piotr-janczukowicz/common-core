@@ -163,8 +163,13 @@ public final class RateLimitTracker<S> {
          *
          * @param first a snapshot
          * @param second another snapshot
-         * @return {@code true} if window and counts are equal
+         * @return {@code true} if window and counts are equal; the default compares the reset time, the requests left
+         *     and the limit
          */
-        boolean isSameQuota(S first, S second);
+        default boolean isSameQuota(final S first, final S second) {
+            return resetAt(first).equals(resetAt(second))
+                    && remaining(first) == remaining(second)
+                    && limit(first) == limit(second);
+        }
     }
 }

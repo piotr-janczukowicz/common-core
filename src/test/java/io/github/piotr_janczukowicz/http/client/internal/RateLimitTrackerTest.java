@@ -46,6 +46,102 @@ class RateLimitTrackerTest {
         }
     }
 
+    private static final class DefaultReading implements RateLimitTracker.Reader<Quota> {
+
+        @Override
+        public String name(final Quota snapshot) {
+            return snapshot.name();
+        }
+
+        @Override
+        public int limit(final Quota snapshot) {
+            return 100;
+        }
+
+        @Override
+        public int remaining(final Quota snapshot) {
+            return snapshot.remaining();
+        }
+
+        @Override
+        public Instant resetAt(final Quota snapshot) {
+            return snapshot.resetAt();
+        }
+    }
+
+    private record Window(int limit, int remaining, Instant resetAt) {}
+
+    private static final class WindowReading implements RateLimitTracker.Reader<Window> {
+
+        @Override
+        public String name(final Window snapshot) {
+            return "window";
+        }
+
+        @Override
+        public int limit(final Window snapshot) {
+            return snapshot.limit();
+        }
+
+        @Override
+        public int remaining(final Window snapshot) {
+            return snapshot.remaining();
+        }
+
+        @Override
+        public Instant resetAt(final Window snapshot) {
+            return snapshot.resetAt();
+        }
+    }
+
+    @Test
+    void isSameQuota_shouldBeTrue_whenResetRemainingAndLimitAreEqual() {
+        final RateLimitTracker.Reader<Window> reader = new WindowReading();
+
+        final boolean isSame = reader.isSameQuota(new Window(10, 5, RESET), new Window(10, 5, RESET));
+
+        assertThat(isSame).isTrue();
+    }
+
+    @Test
+    void isSameQuota_shouldBeFalse_whenResetRemainingOrLimitDiffers() {
+        final RateLimitTracker.Reader<Window> reader = new WindowReading();
+        final Window base = new Window(10, 5, RESET);
+
+        assertSoftly(softly -> {
+            softly.assertThat(reader.isSameQuota(base, new Window(10, 5, RESET.plusSeconds(1))))
+                    .isFalse();
+            softly.assertThat(reader.isSameQuota(base, new Window(10, 4, RESET)))
+                    .isFalse();
+            softly.assertThat(reader.isSameQuota(base, new Window(11, 5, RESET)))
+                    .isFalse();
+        });
+    }
+
+    @Test
+    void observe_shouldKeepTheStoredQuota_whenTheReaderComparesWindowAndCountsByDefault() {
+        final RateLimitTracker<Quota> tracker = new RateLimitTracker<>(new DefaultReading(), null);
+        final Quota first = new Quota("core", 90, RESET, 1);
+        final Quota repeated = new Quota("core", 90, RESET, 2);
+
+        tracker.observe(first);
+        tracker.observe(repeated);
+
+        assertThat(tracker.last("core")).containsSame(first);
+    }
+
+    @Test
+    void observe_shouldReplaceTheStoredQuota_whenTheRemainingCountDiffersByDefault() {
+        final RateLimitTracker<Quota> tracker = new RateLimitTracker<>(new DefaultReading(), null);
+        final Quota first = new Quota("core", 90, RESET, 1);
+        final Quota lower = new Quota("core", 80, RESET, 2);
+
+        tracker.observe(first);
+        tracker.observe(lower);
+
+        assertThat(tracker.last("core")).containsSame(lower);
+    }
+
     @Test
     void observe_shouldKeepTheLaterWindow_whenAnEarlierOneArrivesAfterIt() {
         final RateLimitTracker<Quota> tracker = new RateLimitTracker<>(READER, null);
