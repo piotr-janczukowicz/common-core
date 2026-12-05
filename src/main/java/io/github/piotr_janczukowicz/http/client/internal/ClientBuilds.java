@@ -14,6 +14,7 @@ import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.util.IoUtils;
 import java.net.URI;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -83,12 +84,70 @@ public final class ClientBuilds {
         requireNonNull(vendor, "vendor");
         requireNonNull(baseUri, "baseUri");
         requireNonNull(build, "build");
+        return run(transport, vendor, baseUri, null, build);
+    }
+
+    /**
+     * Builds a client after the checks that every service client makes, and logs the build at debug level. The checks
+     * and the build run in the same way as in {@link #build(HttpTransport, String, URI, Supplier)}: a failure of any of
+     * them is logged, {@code transport} is closed with a close failure suppressed under it, and the failure is
+     * rethrown.
+     *
+     * @param transport the transport the client owns
+     * @param vendor name of the service, for the log and the refusal of plain {@code http}
+     * @param baseUri the API base URI; plain {@code http} to a host that is not loopback is refused unless
+     *     {@code allowInsecureHttp}
+     * @param allowInsecureHttp whether plain {@code http} to a remote host is allowed
+     * @param userAgent the {@code User-Agent} of the client; {@code null} is refused, after the transport is closed
+     * @param details what the log adds to the build line, such as the flavor of the service, or {@code null} for
+     *     nothing; read only when debug logging is on
+     * @param build builds the client from the user agent
+     * @param <C> the client type
+     * @return the client
+     * @throws NullPointerException if {@code transport}, {@code vendor}, {@code baseUri} or {@code build} is
+     *     {@code null}, or if {@code userAgent} is {@code null}
+     * @throws IllegalStateException if the base URI is plain {@code http} to a remote host that is not allowed
+     */
+    public static <C> C build(
+            final HttpTransport transport,
+            final String vendor,
+            final URI baseUri,
+            final boolean allowInsecureHttp,
+            final @Nullable String userAgent,
+            final @Nullable Supplier<String> details,
+            final Function<String, C> build) {
+        requireNonNull(transport, "transport");
+        requireNonNull(vendor, "vendor");
+        requireNonNull(baseUri, "baseUri");
+        requireNonNull(build, "build");
+        return run(transport, vendor, baseUri, details, () -> {
+            final String agent = requireNonNull(userAgent, "userAgent");
+            HttpUris.requireSecureOrAllowed(baseUri, vendor, allowInsecureHttp);
+            return build.apply(agent);
+        });
+    }
+
+    private static <C> C run(
+            final HttpTransport transport,
+            final String vendor,
+            final URI baseUri,
+            final @Nullable Supplier<String> details,
+            final Supplier<C> build) {
         try {
-            LOG.atDebug()
-                    .setMessage("Building a {} client for {}")
-                    .addArgument(vendor)
-                    .addArgument(() -> HttpUris.describeSafe(baseUri))
-                    .log();
+            if (details == null) {
+                LOG.atDebug()
+                        .setMessage("Building a {} client for {}")
+                        .addArgument(vendor)
+                        .addArgument(() -> HttpUris.describeSafe(baseUri))
+                        .log();
+            } else {
+                LOG.atDebug()
+                        .setMessage("Building a {} client for {}: {}")
+                        .addArgument(vendor)
+                        .addArgument(() -> HttpUris.describeSafe(baseUri))
+                        .addArgument(details)
+                        .log();
+            }
             return build.get();
         } catch (final RuntimeException failed) {
             LOG.atDebug()

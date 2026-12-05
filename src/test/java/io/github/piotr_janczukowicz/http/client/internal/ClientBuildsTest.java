@@ -23,6 +23,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import nl.altindag.log.LogCaptor;
 import org.junit.jupiter.api.Test;
@@ -151,6 +152,146 @@ class ClientBuildsTest {
         assertSoftly(softly -> {
             softly.assertThat(thrown).isSameAs(buildFailure);
             softly.assertThat(thrown.getSuppressed()).containsExactly(closeFailure);
+        });
+    }
+
+    @Test
+    void build_shouldPassTheUserAgentAndLogTheDetails_whenTheChecksPass() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final String client;
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
+            captor.setLogLevelToDebug();
+            client = ClientBuilds.build(
+                    scripted.transport(),
+                    "Sample",
+                    BASE,
+                    false,
+                    "agent/1",
+                    () -> "flavor cloud",
+                    agent -> "client " + agent);
+            logs = captor.getDebugLogs();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(client).isEqualTo("client agent/1");
+            softly.assertThat(scripted.isClosed()).isFalse();
+            softly.assertThat(logs)
+                    .singleElement()
+                    .asString()
+                    .contains("Building a Sample client for https://api.example.test")
+                    .contains("flavor cloud");
+        });
+    }
+
+    @Test
+    void build_shouldLogWithoutDetails_whenNoneAreGiven() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
+            captor.setLogLevelToDebug();
+            ClientBuilds.build(scripted.transport(), "Sample", BASE, false, "agent", null, agent -> agent);
+            logs = captor.getDebugLogs();
+        }
+
+        assertThat(logs)
+                .singleElement()
+                .asString()
+                .isEqualTo("Building a Sample client for https://api.example.test/v1/");
+    }
+
+    @Test
+    void build_shouldCloseTheTransportAndThrowNullPointerException_whenTheUserAgentIsNull() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown = catchThrowable(
+                () -> ClientBuilds.build(scripted.transport(), "Sample", BASE, false, null, null, agent -> agent));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("userAgent");
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void build_shouldCloseTheTransportAndRefuse_whenTheBaseUriIsPlainHttpToARemoteHostAndNotAllowed() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+        final URI plain = URI.create("http://api.example.test/v1/");
+
+        final Throwable thrown = catchThrowable(
+                () -> ClientBuilds.build(scripted.transport(), "Sample", plain, false, "agent", null, agent -> agent));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("plain http");
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void build_shouldKeepTheRefusalWithTheCloseFailureSuppressed_whenClosingTheTransportFails() {
+        final RuntimeException closeFailure = new IllegalStateException("close failed");
+        final HttpTransport transport = HttpTransportMocks.failingToClose(closeFailure);
+        final URI plain = URI.create("http://api.example.test/v1/");
+
+        final Throwable thrown = catchThrowable(
+                () -> ClientBuilds.build(transport, "Sample", plain, false, "agent", null, agent -> agent));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).hasMessageContaining("plain http");
+            softly.assertThat(thrown.getSuppressed()).containsExactly(closeFailure);
+        });
+    }
+
+    @Test
+    void build_shouldBuildTheClient_whenPlainHttpIsAllowed() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+        final URI plain = URI.create("http://api.example.test/v1/");
+
+        final String client = ClientBuilds.build(scripted.transport(), "Sample", plain, true, "agent", null, a -> a);
+
+        assertSoftly(softly -> {
+            softly.assertThat(client).isEqualTo("agent");
+            softly.assertThat(scripted.isClosed()).isFalse();
+        });
+    }
+
+    @Test
+    void build_shouldCloseTheTransportAndRethrow_whenTheBuilderRefuses() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown = catchThrowable(
+                () -> ClientBuilds.build(scripted.transport(), "Sample", BASE, false, "agent", null, agent -> {
+                    throw new IllegalStateException("refused");
+                }));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("refused");
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void build_shouldThrowNullPointerException_whenAnArgumentOfTheCheckedBuildIsNull() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable transport =
+                catchThrowable(() -> ClientBuilds.build(null, "Sample", BASE, false, "a", null, agent -> agent));
+        final Throwable vendor = catchThrowable(
+                () -> ClientBuilds.build(scripted.transport(), null, BASE, false, "a", null, agent -> agent));
+        final Throwable baseUri = catchThrowable(
+                () -> ClientBuilds.build(scripted.transport(), "Sample", null, false, "a", null, agent -> agent));
+        final Throwable build = catchThrowable(() ->
+                ClientBuilds.build(scripted.transport(), "Sample", BASE, false, "a", null, (Function<String, ?>) null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(transport)
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("transport");
+            softly.assertThat(vendor).isInstanceOf(NullPointerException.class).hasMessageContaining("vendor");
+            softly.assertThat(baseUri).isInstanceOf(NullPointerException.class).hasMessageContaining("baseUri");
+            softly.assertThat(build).isInstanceOf(NullPointerException.class).hasMessageContaining("build");
         });
     }
 
