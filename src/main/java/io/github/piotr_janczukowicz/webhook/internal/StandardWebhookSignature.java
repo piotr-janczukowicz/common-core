@@ -55,11 +55,13 @@ public final class StandardWebhookSignature {
         if (!signingToken.startsWith(TOKEN_PREFIX)) {
             throw new IllegalArgumentException("signingToken must start with " + TOKEN_PREFIX);
         }
-        final byte[] key;
-        try {
-            key = Base64.getDecoder().decode(signingToken.substring(TOKEN_PREFIX.length()));
-        } catch (final IllegalArgumentException notBase64) {
-            throw new IllegalArgumentException("signingToken must hold a base64 key after " + TOKEN_PREFIX, notBase64);
+        final String encodedKey = signingToken.substring(TOKEN_PREFIX.length());
+        if (!isBase64(encodedKey)) {
+            throw new IllegalArgumentException("signingToken must hold a base64 key after " + TOKEN_PREFIX);
+        }
+        final byte[] key = Base64.getDecoder().decode(encodedKey);
+        if (key.length == 0) {
+            throw new IllegalArgumentException("signingToken must hold a key after " + TOKEN_PREFIX);
         }
         requireNonNegative(tolerance, "tolerance");
         requireNonNull(clock, "clock");
@@ -91,9 +93,7 @@ public final class StandardWebhookSignature {
         } catch (final NumberFormatException notANumber) {
             return Verdict.MALFORMED_HEADER;
         }
-        final Duration age = Duration.between(Instant.ofEpochSecond(seconds), clock.instant())
-                .abs();
-        if (age.compareTo(tolerance) > 0) {
+        if (isOutsideTolerance(seconds)) {
             return Verdict.STALE_TIMESTAMP;
         }
         final byte[] expected = signatureOf(id, timestamp, body);
@@ -121,8 +121,29 @@ public final class StandardWebhookSignature {
         return VERSION + Base64.getEncoder().encodeToString(signatureOf(id, timestamp, body));
     }
 
+    private boolean isOutsideTolerance(final long seconds) {
+        final Instant now = clock.instant();
+        try {
+            return Duration.ofSeconds(Math.subtractExact(now.getEpochSecond(), seconds), now.getNano())
+                            .abs()
+                            .compareTo(tolerance)
+                    > 0;
+        } catch (final ArithmeticException beyondAnyTolerance) {
+            return true;
+        }
+    }
+
     private byte[] signatureOf(final String id, final String timestamp, final byte[] body) {
         return hmac.compute((id + DOT + timestamp + DOT).getBytes(StandardCharsets.UTF_8), body);
+    }
+
+    private static boolean isBase64(final String encoded) {
+        try {
+            Base64.getDecoder().decode(encoded);
+            return true;
+        } catch (final IllegalArgumentException notBase64) {
+            return false;
+        }
     }
 
     private static boolean isEqual(final byte[] expected, final String encoded) {

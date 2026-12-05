@@ -103,6 +103,44 @@ class StandardWebhookSignatureTest {
         });
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "9223372036854775807",
+                "-9223372036854775808",
+                "9000000000000000000",
+                "-9000000000000000000",
+                "31556889864403200",
+                "-31557014167219201",
+            })
+    void verify_shouldRefuseAsStale_whenTheTimestampIsBeyondWhatAnInstantHolds(final String timestamp) {
+        final StandardWebhookSignature signature = at(SENT);
+
+        final Verdict verdict = signature.verify(ID, timestamp, SIGNATURE, BODY);
+
+        assertThat(verdict).isEqualTo(Verdict.STALE_TIMESTAMP);
+    }
+
+    @Test
+    void verify_shouldRefuseAsStale_whenTheClockIsAtTheEndOfTimeAndTheTimestampAtTheOtherEnd() {
+        final StandardWebhookSignature signature = at(Instant.MAX);
+
+        final Verdict verdict = signature.verify(ID, String.valueOf(Long.MIN_VALUE), SIGNATURE, BODY);
+
+        assertThat(verdict).isEqualTo(Verdict.STALE_TIMESTAMP);
+    }
+
+    @Test
+    void verify_shouldRefuseAsStale_whenTheTimestampIsASecondBeyondTheToleranceAtTheClocksFraction() {
+        final Instant now =
+                SENT.plus(StandardWebhookSignature.DEFAULT_TOLERANCE).plusNanos(1);
+        final StandardWebhookSignature signature = at(now);
+
+        final Verdict verdict = signature.verify(ID, TIMESTAMP, SIGNATURE, BODY);
+
+        assertThat(verdict).isEqualTo(Verdict.STALE_TIMESTAMP);
+    }
+
     @Test
     void verify_shouldAccept_whenTheTimestampIsAtTheTolerance() {
         final StandardWebhookSignature signature = at(SENT.plus(StandardWebhookSignature.DEFAULT_TOLERANCE));
@@ -128,6 +166,28 @@ class StandardWebhookSignatureTest {
                 StandardWebhookSignature.of(token, StandardWebhookSignature.DEFAULT_TOLERANCE, Clock.systemUTC()));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void of_shouldNameNoPartOfTheSecret_whenTheKeyIsNotBase64() {
+        final Throwable thrown = catchThrowable(() -> StandardWebhookSignature.of(
+                "whsec_ab!d", StandardWebhookSignature.DEFAULT_TOLERANCE, Clock.systemUTC()));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+            softly.assertThat(thrown).hasMessage("signingToken must hold a base64 key after whsec_");
+            softly.assertThat(thrown).hasNoCause();
+        });
+    }
+
+    @Test
+    void of_shouldRefuseWithTheTokenName_whenNothingFollowsThePrefix() {
+        final Throwable thrown = catchThrowable(() ->
+                StandardWebhookSignature.of("whsec_", StandardWebhookSignature.DEFAULT_TOLERANCE, Clock.systemUTC()));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("signingToken must hold a key after whsec_");
     }
 
     @Test
