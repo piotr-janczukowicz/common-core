@@ -186,6 +186,36 @@ class VariablesTest {
     }
 
     @Test
+    void value_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.value("state", State.OPEN));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("state")
+                .hasMessageContaining("mapper");
+    }
+
+    @Test
+    void value_shouldRefuseAnEnum_whenAListHoldsOneAndNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.value("states", List.of(State.OPEN)));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("states");
+    }
+
+    @Test
+    void clearable_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.clearable("state", OptionalNull.of(State.OPEN)));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("state");
+    }
+
+    @Test
     void build_shouldReturnAnUnmodifiableMap_whenCalled() {
         final Map<String, Object> built = Variables.builder().value("a", 1).build();
 

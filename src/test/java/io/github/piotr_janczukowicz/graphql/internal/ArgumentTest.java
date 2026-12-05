@@ -21,6 +21,10 @@ import org.junit.jupiter.api.Test;
 @UnitTest
 class ArgumentTest {
 
+    enum Level {
+        PRIVATE
+    }
+
     private static final Function<String, String> UPPER = text -> text.toUpperCase(Locale.ROOT);
 
     @Test
@@ -60,6 +64,40 @@ class ArgumentTest {
         final Throwable thrown = catchThrowable(() -> Argument.of("states", "[State!]", states, UPPER));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("states");
+    }
+
+    @Test
+    void of_shouldRefuseAnEnum_whenNoWireFunctionIsGiven() {
+        final Throwable thrown = catchThrowable(() -> Argument.of("level", "Level", Level.PRIVATE));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("level")
+                .hasMessageContaining("wire function");
+    }
+
+    @Test
+    void of_shouldRefuseAnEnum_whenAListHoldsOneAndNoWireFunctionIsGiven() {
+        final List<Level> levels = List.of(Level.PRIVATE);
+
+        final Throwable thrown = catchThrowable(() -> Argument.of("levels", "[Level!]", levels));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("levels");
+    }
+
+    @Test
+    void of_shouldRefuse_whenTheWireFunctionGivesNull() {
+        final Throwable thrown = catchThrowable(() -> Argument.of("state", "State", "open", state -> null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("state");
+    }
+
+    @Test
+    void of_shouldRefuse_whenTheWireFunctionGivesNullForAnElement() {
+        final Throwable thrown =
+                catchThrowable(() -> Argument.of("states", "[State!]", List.of("open"), state -> null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("states");
     }
 
     @Test

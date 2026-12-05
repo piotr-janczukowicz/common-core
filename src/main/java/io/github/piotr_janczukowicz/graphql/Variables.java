@@ -61,13 +61,18 @@ public final class Variables {
      * @param value the value, or {@code null} to leave it out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} was given before, even with a value left out, or {@code value}
-     *     is a list that holds {@code null}
+     * @throws IllegalArgumentException if {@code name} was given before, even with a value left out, {@code value} is a
+     *     list that holds {@code null}, or {@code value}, or an item of a list, is an enum constant, which needs a
+     *     mapper to its wire value
      */
     public Variables value(final String name, final @Nullable Object value) {
         claim(name);
         if (value != null) {
-            put(name, value instanceof List<?> list ? List.copyOf(requireNoNullElements(list, name)) : value);
+            put(
+                    name,
+                    value instanceof List<?> list
+                            ? List.copyOf(requireNoEnums(name, list))
+                            : requireNoEnum(name, value));
         }
         return this;
     }
@@ -124,12 +129,14 @@ public final class Variables {
      * @param value the wrapper, or {@code null} to leave it out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} was given before, even with a value left out
+     * @throws IllegalArgumentException if {@code name} was given before, even with a value left out, or the wrapped
+     *     value is an enum constant, which needs a mapper to its wire value
      */
     public Variables clearable(final String name, final @Nullable OptionalNull<?> value) {
         claim(name);
         if (value != null) {
-            put(name, value.value());
+            final Object wrapped = value.value();
+            put(name, wrapped == null ? null : requireNoEnum(name, wrapped));
         }
         return this;
     }
@@ -176,6 +183,19 @@ public final class Variables {
 
     private void put(final String name, final @Nullable Object value) {
         entries.put(name, value);
+    }
+
+    private static <T> T requireNoEnum(final String name, final T value) {
+        if (value instanceof Enum<?>) {
+            throw new IllegalArgumentException("Variable '" + name + "' is an enum constant, which has no wire form of "
+                    + "its own: add it with a mapper that gives its wire value");
+        }
+        return value;
+    }
+
+    private static List<?> requireNoEnums(final String name, final List<?> values) {
+        requireNoNullElements(values, name).forEach(item -> requireNoEnum(name, item));
+        return values;
     }
 
     private static <T> List<Object> mapAll(
