@@ -2,14 +2,11 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.Paging;
-import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
-import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
+import io.github.piotr_janczukowicz.pagination.internal.PageWalkGuard;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Set;
 import java.util.Spliterator;
 import java.util.Spliterators;
 import java.util.function.Consumer;
@@ -21,11 +18,12 @@ import org.jspecify.annotations.Nullable;
  * Follows the pages of a connection lazily: a page is fetched only when the stream needs its first item, and the end
  * cursor of a page is checked only when the next page is requested.
  *
- * <p>Like the walk of a REST list, it fails when {@code maxPages} pages were read and another page is still available,
- * and when an end cursor repeats. The stream is sequential: it cannot be split, so {@code parallel()} does not read
+ * <p>Like the walk of a REST list (see {@link PageWalkGuard}), it fails when {@code maxPages} pages were read and
+ * another page is still available, and when an end cursor repeats. A page whose fetch failed does not count as read, so
+ * iterating again fetches it again. The stream is sequential: it cannot be split, so {@code parallel()} does not read
  * pages ahead.
  */
-public final class PageWalk {
+final class PageWalk {
 
     private PageWalk() {}
 
@@ -38,13 +36,18 @@ public final class PageWalk {
      * @param <R> the item type
      * @return the lazy stream; a failed request surfaces as {@link UncheckedIOException}
      */
-    public static <R extends @Nullable Object> Stream<R> stream(
+    static <R extends @Nullable Object> Stream<R> stream(
             final Paging first, final @Nullable Integer maxPages, final Fetch<R> fetch) {
         return StreamSupport.stream(new Items<>(first, maxPages, fetch), false);
     }
 
+    /**
+     * Fetches the pages of a connection.
+     *
+     * @param <R> the item type
+     */
     @FunctionalInterface
-    public interface Fetch<R extends @Nullable Object> {
+    interface Fetch<R extends @Nullable Object> {
 
         /**
          * Fetches a page.
@@ -58,9 +61,8 @@ public final class PageWalk {
 
     private static final class Items<R extends @Nullable Object> extends Spliterators.AbstractSpliterator<R> {
 
-        private final @Nullable Integer maxPages;
         private final Fetch<R> fetch;
-        private final Set<String> seenCursors = new HashSet<>();
+        private final PageWalkGuard<String> guard;
         private Paging lastPaging;
         private @Nullable Connection<R> lastPage;
         private Iterator<R> current = Collections.emptyIterator();
@@ -69,10 +71,13 @@ public final class PageWalk {
         Items(final Paging first, final @Nullable Integer maxPages, final Fetch<R> fetch) {
             super(Long.MAX_VALUE, ORDERED);
             this.lastPaging = first;
-            this.maxPages = maxPages;
             this.fetch = fetch;
+            this.guard = PageWalkGuard.of(
+                    maxPages,
+                    cursor -> cursor,
+                    (cursor, count) -> "end cursor repeated after " + count + " page(s): " + cursor);
             if (first.cursor() != null) {
-                seenCursors.add(first.cursor());
+                guard.markFollowed(first.cursor());
             }
         }
 
@@ -94,15 +99,16 @@ public final class PageWalk {
         }
 
         private void fetchNextPage() {
-            if (maxPages != null && pageCount >= maxPages) {
-                throw new PaginationLimitExceededException(maxPages, pageCount);
-            }
+            guard.requireWithinLimit(pageCount);
             final Paging paging = lastPage == null ? lastPaging : nextPaging(lastPaging, lastPage);
             final Connection<R> page;
             try {
                 page = fetch.fetch(paging);
             } catch (final IOException failure) {
                 throw new UncheckedIOException(failure);
+            }
+            if (paging.cursor() != null) {
+                guard.markFollowed(paging.cursor());
             }
             pageCount++;
             lastPaging = paging;
@@ -115,9 +121,7 @@ public final class PageWalk {
             if (cursor == null) {
                 throw new IllegalStateException("page " + pageCount + " has a next page but no end cursor");
             }
-            if (!seenCursors.add(cursor)) {
-                throw new PaginationLoopException("end cursor repeated after " + pageCount + " page(s): " + cursor);
-            }
+            guard.requireNext(cursor, pageCount);
             return paging.after(cursor);
         }
     }

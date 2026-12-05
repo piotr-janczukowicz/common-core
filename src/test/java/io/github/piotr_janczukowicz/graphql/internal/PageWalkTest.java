@@ -206,6 +206,52 @@ class PageWalkTest {
     }
 
     @Test
+    void stream_shouldFetchAgain_whenTheFetchFailedOnce() {
+        final AtomicInteger calls = new AtomicInteger();
+        final PageWalk.Fetch<String> fetch = paging -> {
+            final int call = calls.incrementAndGet();
+            if (call == 2) {
+                throw new IOException("connection reset");
+            }
+            return call == 1 ? page("c1", true, "a") : page(null, false, "b");
+        };
+        final Iterator<String> items =
+                PageWalk.stream(Paging.first(1), null, fetch).iterator();
+        final String first = items.next();
+
+        final Throwable failed = catchThrowable(items::hasNext);
+        final List<String> rest = new ArrayList<>();
+        items.forEachRemaining(rest::add);
+
+        assertSoftly(softly -> {
+            softly.assertThat(first).isEqualTo("a");
+            softly.assertThat(failed).isInstanceOf(UncheckedIOException.class);
+            softly.assertThat(rest).containsExactly("b");
+        });
+    }
+
+    @Test
+    void stream_shouldNotCountAFailedFetchAsAPage_whenMaxPagesIsReached() {
+        final AtomicInteger calls = new AtomicInteger();
+        final PageWalk.Fetch<String> fetch = paging -> {
+            final int call = calls.incrementAndGet();
+            if (call == 2) {
+                throw new IOException("connection reset");
+            }
+            return call == 1 ? page("c1", true, "a") : page(null, false, "b");
+        };
+        final Iterator<String> items =
+                PageWalk.stream(Paging.first(1), 2, fetch).iterator();
+        items.next();
+
+        catchThrowable(items::hasNext);
+        final List<String> rest = new ArrayList<>();
+        items.forEachRemaining(rest::add);
+
+        assertThat(rest).containsExactly("b");
+    }
+
+    @Test
     void stream_shouldThrowAnUncheckedIoException_whenTheFetchFails() {
         final IOException failure = new IOException("connection reset");
         final PageWalk.Fetch<String> fetch = paging -> {

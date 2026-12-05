@@ -236,7 +236,7 @@ public final class ListWalks {
         private final boolean isPerPageSent;
         private final Map<String, List<String>> firstQuery;
         private final URI firstUri;
-        private final PageWalkGuard guard;
+        private final PageWalkGuard<URI> guard;
         private @Nullable PageRead<PageBody<T, D>> latest;
         private int itemsSeen;
 
@@ -260,7 +260,7 @@ public final class ListWalks {
             this.isPerPageSent = shape.isPerPageSent();
             this.firstQuery = queryValues(target.query(), query, perPage, isPerPageSent);
             this.firstUri = HttpUris.resolveApiPath(http.baseUri(), target.path(), firstQuery);
-            this.guard = new PageWalkGuard(pagination.maxPages(), firstUri);
+            this.guard = PageWalkGuard.forLinks(pagination.maxPages(), firstUri);
         }
 
         @Override

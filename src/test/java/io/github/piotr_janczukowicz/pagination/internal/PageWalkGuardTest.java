@@ -18,7 +18,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldAccept_whenLinkIsNew() {
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 1));
 
@@ -27,7 +27,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldThrowLoop_whenLinkPointsBackAtTheFirstRequest() {
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(FIRST, 1));
 
@@ -36,7 +36,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldThrowLoop_whenLinkWasFollowedBefore() {
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
         guard.markFollowed(SECOND);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 2));
@@ -46,7 +46,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldTreatQueryParametersInAnotherOrderAsTheSamePage() {
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
         final URI reordered = URI.create("https://api.example.test/items?page=1&per_page=20");
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(reordered, 1));
@@ -56,7 +56,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldNotCountALinkAsFollowed_whenItWasOnlyChecked() {
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
         guard.requireNext(SECOND, 1);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 1));
@@ -66,7 +66,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldThrowLimit_whenMaxPagesWereRead() {
-        final PageWalkGuard guard = new PageWalkGuard(2, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(2, FIRST);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 2));
 
@@ -81,7 +81,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldAccept_whenFewerThanMaxPagesWereRead() {
-        final PageWalkGuard guard = new PageWalkGuard(2, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(2, FIRST);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 1));
 
@@ -90,7 +90,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldCheckTheLimitBeforeTheLoop_whenBothApply() {
-        final PageWalkGuard guard = new PageWalkGuard(1, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(1, FIRST);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(FIRST, 1));
 
@@ -100,7 +100,7 @@ class PageWalkGuardTest {
     @Test
     void requireNext_shouldNotQuoteTheQuery_whenLoopIsReported() {
         final URI link = URI.create("https://api.example.test/items?token=secret");
-        final PageWalkGuard guard = new PageWalkGuard(null, link);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, link);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(link, 1));
 
@@ -110,7 +110,7 @@ class PageWalkGuardTest {
     @Test
     void requireNext_shouldThrowLoop_whenLinkWithoutQueryRepeats() {
         final URI link = URI.create("https://api.example.test/items/next");
-        final PageWalkGuard guard = new PageWalkGuard(null, FIRST);
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, FIRST);
         guard.markFollowed(link);
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(link, 2));
@@ -120,7 +120,7 @@ class PageWalkGuardTest {
 
     @Test
     void requireNext_shouldNotConfuseLinksThatDifferOnlyByQuery_whenOneHasNone() {
-        final PageWalkGuard guard = new PageWalkGuard(null, URI.create("https://api.example.test/items"));
+        final PageWalkGuard<URI> guard = PageWalkGuard.forLinks(null, URI.create("https://api.example.test/items"));
 
         final Throwable thrown = catchThrowable(() -> guard.requireNext(SECOND, 1));
 
@@ -129,7 +129,7 @@ class PageWalkGuardTest {
 
     @Test
     void constructor_shouldRefuse_whenMaxPagesBelowOne() {
-        final Throwable thrown = catchThrowable(() -> new PageWalkGuard(0, FIRST));
+        final Throwable thrown = catchThrowable(() -> PageWalkGuard.forLinks(0, FIRST));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
     }
