@@ -10,8 +10,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.graphql.AbstractGraphQLClient;
 import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.graphql.GraphQLException;
 import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
@@ -44,7 +46,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
  */
 @IntegrationTest
 @ResourceLock("io.github.piotr_janczukowicz.testsupport.graphql.AbstractGraphQLClientTest")
-public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
+public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G extends AbstractGraphQLClient<?, ?>> {
 
     /** The server the clients of the tests send to; its stubs are reset before each test. */
     @RegisterExtension
@@ -189,14 +191,6 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
     protected abstract String nullRootData();
 
     /**
-     * Sends a query with a {@code null} selection.
-     *
-     * @param graphql the GraphQL client
-     * @throws IOException if the request fails
-     */
-    protected abstract void queryNullSelection(G graphql) throws IOException;
-
-    /**
      * Reads a page of the connection.
      *
      * @param graphql the GraphQL client
@@ -222,13 +216,6 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
      * @return the {@link #itemField()} of every item
      */
     protected abstract Stream<String> paginate(G graphql, @Nullable Paging paging);
-
-    /**
-     * Reads pages with a {@code null} selection and the pagination of the client.
-     *
-     * @param graphql the GraphQL client
-     */
-    protected abstract void paginateNullSelection(G graphql);
 
     /**
      * Reads the pages of the connection of {@link #page} with arguments that filter its items, sent with every page.
@@ -324,14 +311,6 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
      * @return the result
      */
     protected abstract Object mutationResult();
-
-    /**
-     * Returns the errors of the exception of the GraphQL client.
-     *
-     * @param thrown what a call threw
-     * @return the errors; the cast of another exception fails
-     */
-    protected abstract List<GraphQLError> errors(Throwable thrown);
 
     @Test
     protected final void query_shouldPostTheDocumentAndReturnTheMappedResult_whenTheResponseHasData() throws Exception {
@@ -516,7 +495,7 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
         try (C client = client()) {
             final G graphql = of(client);
 
-            thrown = catchThrowable(() -> queryNullSelection(graphql));
+            thrown = catchThrowable(() -> graphql.query(null));
         }
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("selection must not be null");
@@ -697,7 +676,7 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
         try (C client = client()) {
             final G graphql = of(client);
 
-            thrown = catchThrowable(() -> paginateNullSelection(graphql));
+            thrown = catchThrowable(() -> graphql.paginate(null));
         }
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("selection must not be null");
@@ -744,6 +723,10 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
         }
 
         assertThat(result).isNull();
+    }
+
+    private static List<GraphQLError> errors(final Throwable thrown) {
+        return ((GraphQLException) thrown).errors();
     }
 
     private C client() {

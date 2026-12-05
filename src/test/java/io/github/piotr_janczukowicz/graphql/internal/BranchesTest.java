@@ -35,7 +35,7 @@ class BranchesTest {
     record Fish(Cursor cursor) {}
 
     private static Planned<@Nullable String> planMeow() {
-        return OperationPlanner.planQuery(
+        return CursorPlanner.PLANNER.planQuery(
                 cursor -> cursor.object("pet", pet -> BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow)));
     }
 
@@ -66,8 +66,8 @@ class BranchesTest {
 
     @Test
     void on_shouldFail_whenTheTypeIsNotAPossibleType() {
-        final Throwable thrown = catchThrowable(
-                () -> OperationPlanner.planQuery(cursor -> BRANCHES.on(cursor, Object.class, Cat.class, Cat::meow)));
+        final Throwable thrown = catchThrowable(() ->
+                CursorPlanner.PLANNER.planQuery(cursor -> BRANCHES.on(cursor, Object.class, Cat.class, Cat::meow)));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
@@ -76,8 +76,8 @@ class BranchesTest {
 
     @Test
     void on_shouldFail_whenTheTypeHasNoBranch() {
-        final Throwable thrown = catchThrowable(
-                () -> OperationPlanner.planQuery(cursor -> BRANCHES.on(cursor, Pet.class, Fish.class, fish -> "x")));
+        final Throwable thrown = catchThrowable(() ->
+                CursorPlanner.PLANNER.planQuery(cursor -> BRANCHES.on(cursor, Pet.class, Fish.class, fish -> "x")));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
@@ -91,24 +91,26 @@ class BranchesTest {
         branches.clear();
 
         final Planned<@Nullable String> planned =
-                OperationPlanner.planQuery(cursor -> table.on(cursor, Pet.class, Cat.class, Cat::meow));
+                CursorPlanner.PLANNER.planQuery(cursor -> table.on(cursor, Pet.class, Cat.class, Cat::meow));
 
         assertThat(planned.document().text()).isEqualTo("query{__typename ... on Cat{meow}}");
     }
 
     @Test
     void on_shouldWriteOneFragmentPerType_whenTwoTypesAreRead() {
-        final Planned<@Nullable String> planned = OperationPlanner.planQuery(cursor -> cursor.object("pet", pet -> {
-            BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow);
-            return BRANCHES.on(pet, Pet.class, Dog.class, dog -> dog.cursor().requiredScalar("bark", LeafType.STRING));
-        }));
+        final Planned<@Nullable String> planned =
+                CursorPlanner.PLANNER.planQuery(cursor -> cursor.object("pet", pet -> {
+                    BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow);
+                    return BRANCHES.on(
+                            pet, Pet.class, Dog.class, dog -> dog.cursor().requiredScalar("bark", LeafType.STRING));
+                }));
 
         assertThat(planned.document().text()).isEqualTo("query{pet{__typename ... on Cat{meow} ... on Dog{bark}}}");
     }
 
     @Test
     void on_shouldReadTheSharedFieldAndTheFragment_whenTheInterfaceHasBoth() {
-        final Planned<@Nullable String> planned = OperationPlanner.planQuery(cursor -> cursor.object(
+        final Planned<@Nullable String> planned = CursorPlanner.PLANNER.planQuery(cursor -> cursor.object(
                 "pet",
                 pet -> pet.requiredScalar("name", LeafType.STRING) + ":"
                         + BRANCHES.on(pet, Pet.class, Cat.class, Cat::meow)));

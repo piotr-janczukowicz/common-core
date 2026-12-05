@@ -14,7 +14,7 @@ class PlannedTest {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private static Planned<String> planLogin() {
-        return OperationPlanner.planQuery(
+        return CursorPlanner.PLANNER.planQuery(
                 cursor -> cursor.requiredObject("viewer", viewer -> viewer.requiredScalar("login", LeafType.STRING)));
     }
 
@@ -38,10 +38,11 @@ class PlannedTest {
 
     @Test
     void map_shouldFail_whenTheSelectionReadsAFieldTheRecordingPassDidNotSee() {
-        final Planned<String> planned = OperationPlanner.planQuery(cursor -> cursor.requiredObject("viewer", viewer -> {
-            final String login = viewer.requiredScalar("login", LeafType.STRING);
-            return login.isEmpty() ? "none" : viewer.requiredScalar("name", LeafType.STRING);
-        }));
+        final Planned<String> planned =
+                CursorPlanner.PLANNER.planQuery(cursor -> cursor.requiredObject("viewer", viewer -> {
+                    final String login = viewer.requiredScalar("login", LeafType.STRING);
+                    return login.isEmpty() ? "none" : viewer.requiredScalar("name", LeafType.STRING);
+                }));
 
         final Throwable thrown = catchThrowable(
                 () -> planned.map(MAPPER.readTree("{\"viewer\":{\"login\":\"octocat\",\"name\":\"Octo\"}}")));
@@ -55,7 +56,7 @@ class PlannedTest {
     @Test
     void map_shouldRunTheSelectionOnceMore_whenTheOperationWasPlanned() {
         final AtomicInteger runs = new AtomicInteger();
-        final Planned<String> planned = OperationPlanner.planQuery(cursor -> {
+        final Planned<String> planned = CursorPlanner.PLANNER.planQuery(cursor -> {
             runs.incrementAndGet();
             return cursor.requiredScalar("login", LeafType.STRING);
         });

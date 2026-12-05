@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.graphql.GraphQLException;
 import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.graphql.Upload;
 import io.github.piotr_janczukowicz.http.HttpMethod;
@@ -49,15 +50,12 @@ class OperationSenderTest {
     private HttpClient client;
     private OperationSender sender;
 
-    private static final class Refused extends RuntimeException {
+    private static final class Refused extends GraphQLException {
 
         private static final long serialVersionUID = 1L;
 
-        private final transient List<GraphQLError> errors;
-
         Refused(final List<GraphQLError> errors) {
-            super("refused");
-            this.errors = errors;
+            super(errors);
         }
     }
 
@@ -75,7 +73,7 @@ class OperationSenderTest {
     }
 
     private static Planned<String> planLogin(final Object... arguments) {
-        return OperationPlanner.planQuery(cursor -> cursor.requiredScalar(
+        return CursorPlanner.PLANNER.planQuery(cursor -> cursor.requiredScalar(
                 "login",
                 LeafType.STRING,
                 Stream.of(arguments)
@@ -163,7 +161,7 @@ class OperationSenderTest {
         assertThat(thrown)
                 .isInstanceOfSatisfying(
                         Refused.class,
-                        refused -> assertThat(refused.errors)
+                        refused -> assertThat(refused.errors())
                                 .containsExactly(new GraphQLError("no", List.of(), null, Map.of())));
     }
 
@@ -191,7 +189,7 @@ class OperationSenderTest {
         return sender.pages(
                 first,
                 maxPages,
-                paging -> OperationPlanner.planQuery(cursor -> cursor.scalarPage(
+                paging -> CursorPlanner.PLANNER.planQuery(cursor -> cursor.scalarPage(
                         "names",
                         LeafType.STRING,
                         Argument.of("first", "Int!", paging.count()),

@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.graphql.GraphQLException;
 import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -25,12 +26,12 @@ public final class OperationSender {
 
     private final AbstractHttpCaller caller;
     private final Supplier<HttpCall> endpoint;
-    private final Function<List<GraphQLError>, ? extends RuntimeException> failure;
+    private final Function<List<GraphQLError>, ? extends GraphQLException> failure;
 
     private OperationSender(
             final AbstractHttpCaller caller,
             final Supplier<HttpCall> endpoint,
-            final Function<List<GraphQLError>, ? extends RuntimeException> failure) {
+            final Function<List<GraphQLError>, ? extends GraphQLException> failure) {
         this.caller = caller;
         this.endpoint = endpoint;
         this.failure = failure;
@@ -47,7 +48,7 @@ public final class OperationSender {
     public static OperationSender of(
             final AbstractHttpCaller caller,
             final Supplier<HttpCall> endpoint,
-            final Function<List<GraphQLError>, ? extends RuntimeException> failure) {
+            final Function<List<GraphQLError>, ? extends GraphQLException> failure) {
         return new OperationSender(
                 requireNonNull(caller, "caller"),
                 requireNonNull(endpoint, "endpoint"),
