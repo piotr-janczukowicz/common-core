@@ -12,6 +12,7 @@ import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.util.IoUtils;
 import java.net.URI;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -27,8 +28,23 @@ public final class ClientBuilds {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClientBuilds.class);
 
+    private static BiConsumer<HttpClient.Builder, HttpOriginGuard> originGuardSetter = (builder, guard) -> {
+        throw new IllegalStateException("HttpClient is not loaded");
+    };
+
     private ClientBuilds() {
         throw new UnsupportedOperationException("Utility class");
+    }
+
+    /**
+     * Hands out the access to the origin guard of an {@link HttpClient.Builder}, which the builder does not offer
+     * itself. {@link HttpClient} calls it when it is loaded, so every builder is made after it.
+     *
+     * @param setter sets the origin guard of a builder
+     * @throws NullPointerException if {@code setter} is {@code null}
+     */
+    public static void registerOriginGuardSetter(final BiConsumer<HttpClient.Builder, HttpOriginGuard> setter) {
+        originGuardSetter = requireNonNull(setter, "setter");
     }
 
     /**
@@ -54,11 +70,9 @@ public final class ClientBuilds {
             final AuthenticationProvider auth,
             final Consumer<HttpHeaders> headersObserver,
             final @Nullable HttpCallObserver callObserver) {
-        final HttpClient.Builder builder = HttpClient.builder(transport, new HttpClientConfiguration(baseUri, headers))
-                .originGuard(guard)
-                .errorMapper(errorMapper)
-                .auth(auth)
-                .responseHeadersObserver(headersObserver);
+        final HttpClient.Builder builder = HttpClient.builder(transport, new HttpClientConfiguration(baseUri, headers));
+        originGuardSetter.accept(builder, requireNonNull(guard, "guard"));
+        builder.errorMapper(errorMapper).auth(auth).responseHeadersObserver(headersObserver);
         if (callObserver != null) {
             builder.callObserver(callObserver);
         }

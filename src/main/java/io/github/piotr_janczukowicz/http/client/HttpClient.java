@@ -16,6 +16,7 @@ import io.github.piotr_janczukowicz.http.client.RedirectExecutor.StreamExchange;
 import io.github.piotr_janczukowicz.http.client.authentication.Authentication;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.http.client.internal.ClientBuilds;
 import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitGateHeaders;
@@ -56,6 +57,12 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(HttpClient.class);
     private static final String CALL = "call";
+
+    static {
+        ClientBuilds.registerOriginGuardSetter((builder, guard) -> {
+            builder.originGuard = guard;
+        });
+    }
 
     private final HttpTransport transport;
     private final HttpClientConfiguration clientConfiguration;
@@ -479,17 +486,6 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         private Builder(final HttpTransport transport, final HttpClientConfiguration configuration) {
             this.transport = requireNonNull(transport, "transport");
             this.configuration = requireNonNull(configuration, "configuration");
-        }
-
-        /**
-         * Origin policy for resolved request URIs.
-         *
-         * @param originGuard decides which resolved request URIs may be sent; default accepts only the base origin
-         * @return this builder
-         */
-        public Builder originGuard(final HttpOriginGuard originGuard) {
-            this.originGuard = requireNonNull(originGuard, "originGuard");
-            return this;
         }
 
         /**

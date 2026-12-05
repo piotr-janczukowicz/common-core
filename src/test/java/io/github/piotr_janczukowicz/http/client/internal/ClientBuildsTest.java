@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.http.HttpHeaders;
+import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.HttpCallEvent;
 import io.github.piotr_janczukowicz.http.client.HttpClient;
 import io.github.piotr_janczukowicz.http.client.HttpException;
+import io.github.piotr_janczukowicz.http.client.HttpOriginViolationException;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
@@ -67,6 +69,49 @@ class ClientBuildsTest {
             softly.assertThat(observed.get().get("X-Seen")).hasValue("1");
             softly.assertThat(events).hasSize(1);
         });
+    }
+
+    @Test
+    void http_shouldAcceptTheOriginOfTheGuard_whenItIsNotTheBaseOrigin() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.ok(""));
+        final URI other = URI.create("https://other.example.test/");
+        final HttpClient.Builder builder = ClientBuilds.http(
+                scripted.transport(),
+                BASE,
+                HttpHeaders.empty(),
+                new HttpOriginGuard(other),
+                HttpException::from,
+                AuthenticationProviders.none(),
+                headers -> {},
+                null);
+
+        final HttpResponse response;
+        try (HttpClient client = builder.build()) {
+            response = client.execute(HttpCall.of(HttpMethod.GET, other.resolve("/user")));
+        }
+
+        assertThat(response.statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void http_shouldRefuseTheBaseOrigin_whenTheGuardAcceptsAnotherOrigin() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.ok(""));
+        final HttpClient.Builder builder = ClientBuilds.http(
+                scripted.transport(),
+                BASE,
+                HttpHeaders.empty(),
+                new HttpOriginGuard(URI.create("https://other.example.test/")),
+                HttpException::from,
+                AuthenticationProviders.none(),
+                headers -> {},
+                null);
+
+        final Throwable thrown;
+        try (HttpClient client = builder.build()) {
+            thrown = catchThrowable(() -> client.execute(HttpCall.get("/ping")));
+        }
+
+        assertThat(thrown).isInstanceOf(HttpOriginViolationException.class);
     }
 
     @Test

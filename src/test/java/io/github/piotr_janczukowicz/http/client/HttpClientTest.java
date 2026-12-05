@@ -22,7 +22,6 @@ import io.github.piotr_janczukowicz.http.HttpStreamResponse;
 import io.github.piotr_janczukowicz.http.client.authentication.Authentication;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
-import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
@@ -475,20 +474,6 @@ class HttpClientTest {
             final Throwable thrown = catchThrowable(() -> client.execute(call));
 
             assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("mapped");
-        }
-    }
-
-    @Test
-    void build_shouldAcceptOtherOrigin_whenOriginGuardIsGiven() throws IOException {
-        when(transport.execute(any())).thenReturn(new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null));
-        final HttpOriginGuard guard = new HttpOriginGuard(URI.create("https://other.example.test/"));
-        try (final HttpClient client =
-                HttpClient.builder(transport, config()).originGuard(guard).build()) {
-            final HttpCall call = HttpCall.of(HttpMethod.GET, URI.create("https://other.example.test/user"));
-
-            final HttpResponse response = client.execute(call);
-
-            assertThat(response.statusCode()).isEqualTo(HttpStatus.OK.code());
         }
     }
 

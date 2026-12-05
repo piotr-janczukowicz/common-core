@@ -340,8 +340,8 @@ sends another credential.
 
 The client follows up to five redirects by default. A GET or HEAD may leave the origin, and then only `Accept` and
 `User-Agent` are kept: `Authorization`, `Proxy-Authorization` and `Cookie` are never forwarded to another origin, and a
-`RedirectPolicy` that lists one of them is rejected. `HttpOriginGuard` accepts an absolute URI only when it matches the
-base origin and path prefix.
+`RedirectPolicy` that lists one of them is rejected. An absolute request URI is sent only when it matches the base
+origin and path prefix.
 
 ### Wait for a result that is computed in the background
 
