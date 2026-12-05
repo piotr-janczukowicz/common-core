@@ -2,6 +2,9 @@ package io.github.piotr_janczukowicz.http.client.wire;
 
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 
+import io.github.piotr_janczukowicz.http.HttpErrorBodies;
+import io.github.piotr_janczukowicz.http.HttpMethod;
+import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.HttpClient;
@@ -10,6 +13,8 @@ import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.http.client.internal.ClientStack;
+import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader;
+import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader.ErrorBody;
 import io.github.piotr_janczukowicz.http.client.internal.RateLimitHeaders;
 import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
@@ -29,6 +34,7 @@ import io.github.piotr_janczukowicz.pagination.internal.PageDecoders;
 import io.github.piotr_janczukowicz.pagination.internal.PageQuery;
 import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
+import io.github.piotr_janczukowicz.test.model.TestErrorBody;
 import io.github.piotr_janczukowicz.test.model.TestItem;
 import io.github.piotr_janczukowicz.testsupport.client.ErrorCase;
 import io.github.piotr_janczukowicz.testsupport.client.WireList;
@@ -85,6 +91,7 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
         final AtomicReference<RateLimitHeaders> quota = new AtomicReference<>();
         final HttpClient http = HttpClient.builder(stack, HttpClientConfiguration.of(base))
                 .auth(AuthenticationProviders.bearer(options.token()))
+                .errorMapper(PlainWireVendor::mapError)
                 .responseHeadersObserver(headers -> RateLimitHeaders.read(
                                 headers,
                                 PlainRateLimitDetector.LIMIT,
@@ -93,6 +100,20 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
                         .ifPresent(quota::set))
                 .build();
         return new PlainClient(http, new HttpClientCaller(http, CODEC), options, quota);
+    }
+
+    private static HttpException mapError(final HttpMethod method, final HttpResponse response, final URI uri) {
+        final ErrorBody<TestErrorBody> error = ErrorBodyReader.read(response, CODEC, TestErrorBody.class, "Plain");
+        final String message = error.body() == null || error.body().message() == null
+                ? error.fallbackMessage()
+                : error.body().message();
+        return new HttpException(
+                response.statusCode(),
+                HttpErrorBodies.scrubbed(HttpErrorBodies.truncated(message)),
+                error.rawBody(),
+                response.headers(),
+                method,
+                uri);
     }
 
     @Override
@@ -112,7 +133,7 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
 
     @Override
     public List<ErrorCase> errorCases() {
-        return Stream.of(400, 401, 403, 404, 409, 410, 422, 500, 502, 503)
+        return Stream.of(400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503)
                 .flatMap(code -> Stream.of(
                         new ErrorCase(
                                 code + " with a body",
