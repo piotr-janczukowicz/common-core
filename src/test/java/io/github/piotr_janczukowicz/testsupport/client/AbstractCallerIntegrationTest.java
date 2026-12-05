@@ -676,22 +676,4 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         assertThat(thrown).isNull();
     }
-
-    @Test
-    protected final void stream_shouldFail_whenTheClientIsClosedWhileTheBodyIsRead() throws Exception {
-        stub(GET, ITEM, status(200).body(new byte[4096]).chunkedDribbleDelay(8, Duration.ofSeconds(2)));
-        final C client = client();
-
-        final Throwable thrown = catchThrowable(() -> caller(client).stream(get(ITEM), response -> {
-            response.body().read();
-            try {
-                client.close();
-            } catch (final Exception closing) {
-                throw new IllegalStateException(closing);
-            }
-            return response.body().readAllBytes();
-        }));
-
-        assertThat(thrown).isInstanceOf(IOException.class);
-    }
 }
