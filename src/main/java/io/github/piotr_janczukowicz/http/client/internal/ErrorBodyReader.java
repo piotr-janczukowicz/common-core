@@ -28,7 +28,7 @@ public final class ErrorBodyReader {
     /**
      * Reads the error body of {@code response}. An absent body gives no raw text. An empty body or one over
      * {@link #MAX_JSON_BYTES} is not parsed. A body that does not decode as {@code type} is logged at debug level and
-     * gives no parsed body. The raw text is capped and scrubbed by {@link HttpErrorBodies}.
+     * gives no parsed body. The raw text is capped by {@link HttpErrorBodies} and otherwise kept as it came.
      *
      * @param response the unsuccessful response
      * @param codec decodes the body, always as UTF-8
