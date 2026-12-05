@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.util.IoUtils;
 import java.net.URI;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -96,7 +97,7 @@ public final class ClientBuilds {
                     .addArgument(failed.getClass().getName())
                     .addArgument(failed.getMessage())
                     .log();
-            transport.close();
+            IoUtils.closeSuppressing(transport, failed);
             throw failed;
         }
     }

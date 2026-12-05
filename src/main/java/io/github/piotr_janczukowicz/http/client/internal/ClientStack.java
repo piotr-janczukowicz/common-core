@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.http.transport.MutationPacingHttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.util.IoUtils;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
@@ -64,24 +65,28 @@ public final class ClientStack {
         try {
             requireNonNull(transport, "transport");
             requireNonNull(retry, "retry");
+            requireNonNull(detector, "detector");
+            requireNonNull(mutationInterval, "mutationInterval");
             requireNonNull(cache, "cache");
+            requireNonNull(varyingHeaders, "varyingHeaders");
+            requireNonNull(retryLayer, "retryLayer");
             requireNonNull(vendor, "vendor");
             requireNonNull(baseUri, "baseUri");
         } catch (final RuntimeException rejected) {
-            base.close();
+            IoUtils.closeSuppressing(base, rejected);
             throw rejected;
         }
-        LOG.atDebug()
-                .setMessage("{} client stack for {}: at most {} concurrent request(s), mutation pacing {}, retry"
-                        + " attempts {}, conditional cache {} entries")
-                .addArgument(vendor)
-                .addArgument(() -> HttpUris.describeSafe(baseUri))
-                .addArgument(transport.maxConcurrentRequests())
-                .addArgument(() -> mutationInterval.isZero() ? "off" : mutationInterval)
-                .addArgument(retry.attempts())
-                .addArgument(cache.maxEntries())
-                .log();
         try {
+            LOG.atDebug()
+                    .setMessage("{} client stack for {}: at most {} concurrent request(s), mutation pacing {}, retry"
+                            + " attempts {}, conditional cache {} entries")
+                    .addArgument(vendor)
+                    .addArgument(() -> HttpUris.describeSafe(baseUri))
+                    .addArgument(transport.maxConcurrentRequests())
+                    .addArgument(() -> mutationInterval.isZero() ? "off" : mutationInterval)
+                    .addArgument(retry.attempts())
+                    .addArgument(cache.maxEntries())
+                    .log();
             return stack(base, transport, retry, detector, mutationInterval, cache, varyingHeaders, retryLayer);
         } catch (final RuntimeException rejected) {
             LOG.atDebug()
@@ -90,6 +95,7 @@ public final class ClientStack {
                     .addArgument(rejected.getClass().getName())
                     .addArgument(rejected.getMessage())
                     .log();
+            IoUtils.closeSuppressing(base, rejected);
             throw rejected;
         }
     }
@@ -103,22 +109,14 @@ public final class ClientStack {
             final ConditionalCacheConfiguration cache,
             final Set<String> varyingHeaders,
             final RetryLayer retryLayer) {
-        requireNonNull(base, "base");
-        try {
-            requireNonNull(transport, "transport");
-            final HttpTransport retried = requireNonNull(retryLayer, "retryLayer")
-                    .apply(
-                            MutationPacingHttpTransport.pacedBy(
-                                    new ConcurrencyLimitingHttpTransport(
-                                            base, transport.maxConcurrentRequests(), transport.maxSlotWait()),
-                                    mutationInterval),
-                            retry,
-                            detector);
-            return new ConditionalCachingHttpTransport(retried, cache, varyingHeaders);
-        } catch (final RuntimeException rejected) {
-            base.close();
-            throw rejected;
-        }
+        final HttpTransport retried = retryLayer.apply(
+                MutationPacingHttpTransport.pacedBy(
+                        new ConcurrencyLimitingHttpTransport(
+                                base, transport.maxConcurrentRequests(), transport.maxSlotWait()),
+                        mutationInterval),
+                retry,
+                detector);
+        return new ConditionalCachingHttpTransport(retried, cache, varyingHeaders);
     }
 
     @FunctionalInterface

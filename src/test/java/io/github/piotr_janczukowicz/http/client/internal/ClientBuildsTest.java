@@ -12,7 +12,9 @@ import io.github.piotr_janczukowicz.http.client.HttpClient;
 import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
+import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.io.IOException;
@@ -133,6 +135,22 @@ class ClientBuildsTest {
                     .anySatisfy(line -> assertThat(line)
                             .contains("Building the Sample client failed with")
                             .contains("refused"));
+        });
+    }
+
+    @Test
+    void build_shouldRethrowTheBuildFailureWithTheCloseFailureSuppressed_whenClosingTheTransportFails() {
+        final RuntimeException closeFailure = new IllegalStateException("close failed");
+        final RuntimeException buildFailure = new IllegalArgumentException("refused");
+        final HttpTransport transport = HttpTransportMocks.failingToClose(closeFailure);
+
+        final Throwable thrown = catchThrowable(() -> ClientBuilds.build(transport, "Sample", BASE, () -> {
+            throw buildFailure;
+        }));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isSameAs(buildFailure);
+            softly.assertThat(thrown.getSuppressed()).containsExactly(closeFailure);
         });
     }
 

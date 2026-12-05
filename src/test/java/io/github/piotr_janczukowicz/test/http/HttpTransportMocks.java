@@ -23,6 +23,15 @@ public final class HttpTransportMocks {
         return Mockito.mock(ConcurrencyLimitingHttpTransport.class, answer);
     }
 
+    public static HttpTransport failingToClose(final RuntimeException closeFailure) {
+        return mock(invocation -> {
+            if ("close".equals(invocation.getMethod().getName())) {
+                throw closeFailure;
+            }
+            return null;
+        });
+    }
+
     public static HttpRequest captureSingleRequest(final HttpTransport transport) throws IOException {
         final ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
         Mockito.verify(transport).execute(captor.capture());
