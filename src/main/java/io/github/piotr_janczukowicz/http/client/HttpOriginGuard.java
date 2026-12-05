@@ -6,6 +6,8 @@ import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import java.net.URI;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,8 @@ public class HttpOriginGuard {
 
     protected final String basePath;
 
+    private final Set<String> postPaths;
+
     /**
      * Guard for {@code baseUri}. A base path without a trailing slash gets one, so {@code /api/v3} accepts
      * {@code /api/v3/x} but not {@code /api/v3evil/x}.
@@ -34,7 +38,25 @@ public class HttpOriginGuard {
      * @throws IllegalArgumentException if the scheme is not http or https
      */
     public HttpOriginGuard(final URI baseUri) {
+        this(baseUri, Set.of());
+    }
+
+    /**
+     * Guard for {@code baseUri} that also lets a {@code POST} reach the exact paths of {@code postTargets}, which may
+     * lie outside the base path, such as the GraphQL endpoint of a service. No other method, no other path under them
+     * and no other origin is allowed, and a request URI with a dot segment is refused as everywhere else.
+     *
+     * @param baseUri API base URI
+     * @param postTargets absolute URIs on the origin of {@code baseUri}; only their paths count, and their query and
+     *     fragment are ignored
+     * @throws NullPointerException if an argument is {@code null}, as for {@link #HttpOriginGuard(URI)}
+     * @throws IllegalArgumentException if the scheme of {@code baseUri} is not http or https, or a target is not an
+     *     absolute HTTP(S) URI on the origin of {@code baseUri}; the message names the target without its query or user
+     *     info
+     */
+    public HttpOriginGuard(final URI baseUri, final Set<URI> postTargets) {
         requireNonNull(baseUri, "baseUri");
+        requireNonNull(postTargets, "postTargets");
         this.scheme = requireHttpScheme(requireNonNull(baseUri.getScheme(), "scheme"));
         requireNonNull(baseUri.getHost(), "host");
         // Parsed like the targets, so a host or path that OkHttp writes differently, such as [0:0:0:0:0:0:0:1], still
@@ -43,6 +65,9 @@ public class HttpOriginGuard {
         this.host = base.host();
         this.port = base.port();
         this.basePath = withTrailingSlash(base.encodedPath());
+        this.postPaths = postTargets.stream()
+                .map(target -> requirePostPath(target, base))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -54,7 +79,8 @@ public class HttpOriginGuard {
      * <p>For {@link HttpCall.Path} targets OkHttp already normalises {@code ..} and {@code %2e%2e} while resolving,
      * before this guard runs, so for them the dot-segment check is unreachable and only the base path prefix check
      * keeps a {@code ../} escape out of a base such as {@code /api/v3/}. The dot-segment check still protects absolute
-     * URI targets and subclasses that skip resolution. Subclasses that admit other targets override this method.
+     * URI targets and subclasses that skip resolution. A {@code POST} to one of the post targets of
+     * {@link #HttpOriginGuard(URI, Set)} is allowed too. Subclasses that admit other targets override this method.
      *
      * @param method HTTP method
      * @param uri absolute URI, as supplied
@@ -71,11 +97,15 @@ public class HttpOriginGuard {
         if (parsed == null || hasDotSegments(uri)) {
             throw violation(HttpUris.describeSafe(uri));
         }
+        if (isPostTarget(method, parsed)) {
+            return parsed;
+        }
         return requireApiTarget(parsed);
     }
 
     /**
-     * Allows {@code url} for {@code method}. Default: same as {@link #requireApiTarget(ParsedUrl)}.
+     * Allows {@code url} for {@code method}. Default: same as {@link #requireApiTarget(ParsedUrl)}, and a {@code POST}
+     * to one of the post targets of {@link #HttpOriginGuard(URI, Set)}.
      *
      * @param method HTTP method
      * @param url absolute URL
@@ -83,6 +113,10 @@ public class HttpOriginGuard {
      */
     public ParsedUrl requireTarget(final HttpMethod method, final ParsedUrl url) {
         requireNonNull(method, "method");
+        requireNonNull(url, "url");
+        if (isPostTarget(method, url)) {
+            return url;
+        }
         return requireApiTarget(url);
     }
 
@@ -131,6 +165,26 @@ public class HttpOriginGuard {
             }
         }
         return false;
+    }
+
+    private boolean isPostTarget(final HttpMethod method, final ParsedUrl url) {
+        return method == HttpMethod.POST && !isOffOrigin(url) && postPaths.contains(url.encodedPath());
+    }
+
+    private static String requirePostPath(final URI target, final ParsedUrl base) {
+        requireNonNull(target, "postTargets element");
+        final ParsedUrl parsed = ParsedUrl.parse(target);
+        if (parsed == null || isOffOriginOf(base, parsed)) {
+            throw new IllegalArgumentException("postTargets must be absolute URIs on the origin of the base URI: "
+                    + HttpUris.describeSafe(target));
+        }
+        return parsed.encodedPath();
+    }
+
+    private static boolean isOffOriginOf(final ParsedUrl base, final ParsedUrl actual) {
+        return !base.scheme().equalsIgnoreCase(actual.scheme())
+                || !base.host().equalsIgnoreCase(actual.host())
+                || base.port() != actual.port();
     }
 
     private static String withTrailingSlash(final String path) {

@@ -7,6 +7,7 @@ import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -81,6 +82,90 @@ class HttpOriginGuardTest {
         final Throwable thrown = catchThrowable(() -> guard.requireTarget(HttpMethod.GET, url));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("url");
+    }
+
+    @Test
+    void requireTarget_shouldAllowAPostToAnExtraPath_whenItIsOnTheOriginOfTheBase() {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE, Set.of(URI.create("https://api.example.test/graphql")));
+        final URI uri = URI.create("https://api.example.test/graphql");
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        assertThat(guard.requireTarget(HttpMethod.POST, uri, parsed)).isSameAs(parsed);
+        assertThat(guard.requireTarget(HttpMethod.POST, parsed)).isSameAs(parsed);
+    }
+
+    @Test
+    void requireTarget_shouldRefuseOtherMethodsOnAnExtraPath_whenItIsOutsideTheBase() {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE, Set.of(URI.create("https://api.example.test/graphql")));
+        final URI uri = URI.create("https://api.example.test/graphql");
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        final Throwable raw = catchThrowable(() -> guard.requireTarget(HttpMethod.GET, uri, parsed));
+        final Throwable parsedOnly = catchThrowable(() -> guard.requireTarget(HttpMethod.PUT, parsed));
+
+        assertThat(raw).isInstanceOf(HttpOriginViolationException.class);
+        assertThat(parsedOnly).isInstanceOf(HttpOriginViolationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://api.example.test/graphql/extra",
+                "https://api.example.test/graphqlx",
+                "https://api.example.test/other",
+                "https://other.test/graphql",
+                "http://api.example.test/graphql",
+                "https://api.example.test:8443/graphql"
+            })
+    void requireTarget_shouldRefuseAPost_whenItIsNotExactlyOnAnExtraPathOfTheOrigin(final String target) {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE, Set.of(URI.create("https://api.example.test/graphql")));
+        final URI uri = URI.create(target);
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        final Throwable raw = catchThrowable(() -> guard.requireTarget(HttpMethod.POST, uri, parsed));
+        final Throwable parsedOnly = catchThrowable(() -> guard.requireTarget(HttpMethod.POST, parsed));
+
+        assertThat(raw).isInstanceOf(HttpOriginViolationException.class);
+        assertThat(parsedOnly).isInstanceOf(HttpOriginViolationException.class);
+    }
+
+    @Test
+    void requireTarget_shouldRefuseAPostWithDotSegments_whenTheyResolveToAnExtraPath() {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE, Set.of(URI.create("https://api.example.test/graphql")));
+        final URI uri = URI.create("https://api.example.test/v1/../graphql");
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        final Throwable thrown = catchThrowable(() -> guard.requireTarget(HttpMethod.POST, uri, parsed));
+
+        assertThat(thrown).isInstanceOf(HttpOriginViolationException.class);
+    }
+
+    @Test
+    void requireTarget_shouldKeepAcceptingTheBase_whenExtraPathsAreGiven() {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE, Set.of(URI.create("https://api.example.test/graphql")));
+        final URI uri = URI.create("https://api.example.test/v1/users");
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        assertThat(guard.requireTarget(HttpMethod.GET, uri, parsed)).isSameAs(parsed);
+    }
+
+    @Test
+    void constructor_shouldRefuseAnExtraPostTarget_whenItIsOnAnotherOrigin() {
+        final Set<URI> other = Set.of(URI.create("https://other.test/graphql"));
+
+        final Throwable thrown = catchThrowable(() -> new HttpOriginGuard(BASE, other));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("postTargets")
+                .hasMessageNotContaining("secret");
+    }
+
+    @Test
+    void constructor_shouldThrowNullPointer_whenThePostTargetsAreNull() {
+        final Throwable thrown = catchThrowable(() -> new HttpOriginGuard(BASE, null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("postTargets");
     }
 
     @Test
