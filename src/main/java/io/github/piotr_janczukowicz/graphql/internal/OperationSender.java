@@ -91,9 +91,7 @@ public final class OperationSender {
     private String toJson(final Object value) {
         return caller.json(ENCODING_CALL, value)
                 .body()
-                .mapBytes(bytes -> new String(bytes, StandardCharsets.UTF_8), () -> {
-                    throw new IllegalStateException("the caller wrote no JSON body");
-                });
+                .mapBytes(bytes -> new String(bytes, StandardCharsets.UTF_8), String::new);
     }
 
     private HttpCall call(final QueryDocument document) {

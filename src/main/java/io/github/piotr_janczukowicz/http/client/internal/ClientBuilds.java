@@ -28,9 +28,7 @@ public final class ClientBuilds {
 
     private static final Logger LOG = LoggerFactory.getLogger(ClientBuilds.class);
 
-    private static BiConsumer<HttpClient.Builder, HttpOriginGuard> originGuardSetter = (builder, guard) -> {
-        throw new IllegalStateException("HttpClient is not loaded");
-    };
+    private static @Nullable BiConsumer<HttpClient.Builder, HttpOriginGuard> originGuardSetter;
 
     private ClientBuilds() {
         throw new UnsupportedOperationException("Utility class");
@@ -71,7 +69,7 @@ public final class ClientBuilds {
             final Consumer<HttpHeaders> headersObserver,
             final @Nullable HttpCallObserver callObserver) {
         final HttpClient.Builder builder = HttpClient.builder(transport, new HttpClientConfiguration(baseUri, headers));
-        originGuardSetter.accept(builder, requireNonNull(guard, "guard"));
+        requireNonNull(originGuardSetter, "originGuardSetter").accept(builder, requireNonNull(guard, "guard"));
         builder.errorMapper(errorMapper).auth(auth).responseHeadersObserver(headersObserver);
         if (callObserver != null) {
             builder.callObserver(callObserver);
