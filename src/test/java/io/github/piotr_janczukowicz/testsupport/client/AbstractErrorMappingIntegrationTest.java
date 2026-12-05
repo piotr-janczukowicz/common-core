@@ -10,9 +10,10 @@ import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,13 +26,29 @@ import tools.jackson.databind.JsonNode;
  *
  * @param <C> the vendor client
  */
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public abstract class AbstractErrorMappingIntegrationTest<C extends AutoCloseable> extends AbstractWireTest<C> {
 
     private static final String ITEM = "/items/1";
 
-    protected final Stream<ErrorCase> errorCases() {
+    final Stream<ErrorCase> errorCases() {
         return vendor().errorCases().stream();
+    }
+
+    @Test
+    protected final void errorCases_shouldCoverTheStatusTable_whenTheVendorListsItsCases() {
+        final List<ErrorCase> cases = vendor().errorCases();
+
+        final Set<Integer> statuses = Set.of(400, 401, 403, 404, 409, 410, 422, 429, 500, 502, 503);
+        assertSoftly(softly -> {
+            softly.assertThat(
+                            cases.stream().filter(errorCase -> !errorCase.body().isEmpty()))
+                    .extracting(ErrorCase::status)
+                    .containsAll(statuses);
+            softly.assertThat(
+                            cases.stream().filter(errorCase -> errorCase.body().isEmpty()))
+                    .extracting(ErrorCase::status)
+                    .containsAll(statuses);
+        });
     }
 
     @ParameterizedTest(name = "{0}")
@@ -43,8 +60,12 @@ public abstract class AbstractErrorMappingIntegrationTest<C extends AutoCloseabl
         final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
 
         assertThat(thrown).isInstanceOf(errorCase.type());
-        assertThat(((HttpException) thrown).statusCode()).isEqualTo(errorCase.status());
-        assertThat(thrown.getMessage()).contains(errorCase.messageFragment());
+        final HttpException failure = (HttpException) thrown;
+        assertSoftly(softly -> {
+            softly.assertThat(failure.statusCode()).isEqualTo(errorCase.status());
+            softly.assertThat(failure.getMessage()).contains(errorCase.messageFragment());
+        });
+        errorCase.check().accept(failure);
     }
 
     @Test
@@ -55,8 +76,11 @@ public abstract class AbstractErrorMappingIntegrationTest<C extends AutoCloseabl
 
         final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
 
-        assertThat(thrown).isInstanceOf(HttpException.class);
-        assertThat(((HttpException) thrown).body()).contains(page);
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(HttpException.class);
+            softly.assertThat(((HttpException) thrown).body()).contains(page);
+            softly.assertThat(thrown.getMessage()).doesNotContain("<html");
+        });
     }
 
     @Test

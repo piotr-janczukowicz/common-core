@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -19,11 +21,14 @@ import org.junit.jupiter.api.parallel.ResourceLock;
  * The common ground of the wire suites: a stub server that the clients of the tests send to, a vendor that builds the
  * client, and helpers that put every stub and every journal path under the API root of the vendor.
  *
- * <p>All subclasses in one JVM share {@link #HTTP} and run one after another.
+ * <p>All subclasses in one JVM share {@link #HTTP} and run one after another. A test class has one instance for all its
+ * tests, so that parameterized tests can take their cases from the vendor; a subclass must not keep state in fields
+ * between tests.
  *
  * @param <C> the vendor client
  */
 @IntegrationTest
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @ResourceLock("io.github.piotr_janczukowicz.testsupport.client.AbstractWireTest")
 public abstract class AbstractWireTest<C extends AutoCloseable> {
 
@@ -61,6 +66,28 @@ public abstract class AbstractWireTest<C extends AutoCloseable> {
         return client;
     }
 
+    /**
+     * Creates the client of a credential case over {@link #HTTP}. The suite closes it after the test.
+     *
+     * @param credentials the case
+     * @return the client
+     */
+    final C client(final CredentialCase<C> credentials) {
+        final C client = credentials.client().apply(HTTP.baseUri());
+        opened.add(client);
+        return client;
+    }
+
+    final Stream<CredentialCase<C>> credentialCases() {
+        return vendor().credentialCases().stream();
+    }
+
+    /**
+     * Returns the caller of a client.
+     *
+     * @param client a client made by {@link #client()}
+     * @return the caller that sends through the stack of the client
+     */
     protected final AbstractHttpCaller caller(final C client) {
         return vendor().caller(client);
     }

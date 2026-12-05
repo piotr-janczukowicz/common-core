@@ -37,6 +37,12 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
 
     private static final String ITEM = "/items/1";
     private static final Duration HOUR = Duration.ofHours(1);
+    private static final int IO_ATTEMPTS =
+            WireOptions.defaults().retry().attempts().maxIoAttempts();
+    private static final int SERVER_ERROR_ATTEMPTS =
+            WireOptions.defaults().retry().attempts().maxServerErrorAttempts();
+    private static final int RATE_LIMIT_ATTEMPTS =
+            WireOptions.defaults().retry().attempts().maxRateLimitAttempts();
 
     @Test
     protected final void send_shouldRetry_whenAGetIsResetOnce() throws Exception {
@@ -73,7 +79,7 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(IOException.class);
-            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(3);
+            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(IO_ATTEMPTS);
         });
     }
 
@@ -128,7 +134,7 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(HttpException.class);
             softly.assertThat(((HttpException) thrown).statusCode()).isEqualTo(503);
-            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(3);
+            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(SERVER_ERROR_ATTEMPTS);
         });
     }
 
@@ -148,14 +154,15 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
             softly.assertThat(code).isEqualTo(200);
             softly.assertThat(requestCount(GET, ITEM)).isEqualTo(2);
             softly.assertThat(events).extracting(RateLimitEvent::type).contains(Type.WAIT);
-            softly.assertThat(vendor().lastRateLimit(client)).isPresent();
+            softly.assertThat(vendor().lastRemaining(client)).hasValue(59);
         });
     }
 
     @Test
     protected final void send_shouldThrowTheRateLimitException_whenEveryAttemptIsRateLimited() {
         final List<RateLimitEvent> events = new CopyOnWriteArrayList<>();
-        stub(GET, ITEM, vendor().rateLimited(Duration.ZERO, Instant.now(), 0));
+        final Instant reset = Instant.now();
+        stub(GET, ITEM, vendor().rateLimited(Duration.ZERO, reset, 0));
         final C client = client(listening(events));
 
         final Throwable thrown = catchThrowable(() -> caller(client).send(get(ITEM)));
@@ -163,9 +170,10 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(vendor().rateLimitException());
             softly.assertThat(((HttpException) thrown).statusCode()).isIn(403, 429);
-            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(2);
+            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(RATE_LIMIT_ATTEMPTS);
             softly.assertThat(events).extracting(RateLimitEvent::type).contains(Type.GIVE_UP_ATTEMPTS_EXHAUSTED);
         });
+        vendor().checkRateLimitException((HttpException) thrown, reset);
     }
 
     @Test
@@ -186,10 +194,14 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
     @Test
     protected final void send_shouldHoldTheNextRequest_whenTheQuotaIsSpentUntilTheReset() throws Exception {
         final List<RateLimitEvent> events = new CopyOnWriteArrayList<>();
-        final Instant reset = Instant.now().plusMillis(1500);
+        final Instant reset = Instant.now().truncatedTo(ChronoUnit.SECONDS).plusSeconds(2);
         stub(GET, "/first", vendor().quota(0, reset));
         stub(GET, "/second", json("{}"));
-        final C client = client(listening(events));
+        final C client = client(WireOptions.defaults()
+                .withRetry(WireOptions.fastRetry()
+                        .maxRateLimitWait(Duration.ofSeconds(5))
+                        .rateLimitEventListener(events::add)
+                        .build()));
 
         caller(client).send(get("/first"));
         caller(client).send(get("/second"));
@@ -197,7 +209,7 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
         final RecordedRequest second = requests().get(1);
         assertSoftly(softly -> {
             softly.assertThat(second.path()).isEqualTo(onServer("/second"));
-            softly.assertThat(second.receivedAt()).isAfterOrEqualTo(reset.truncatedTo(ChronoUnit.SECONDS));
+            softly.assertThat(second.receivedAt()).isAfterOrEqualTo(reset);
             softly.assertThat(events).extracting(RateLimitEvent::type).contains(Type.GATE_WAIT);
         });
     }
@@ -220,43 +232,43 @@ public abstract class AbstractRateLimitIntegrationTest<C extends AutoCloseable> 
     }
 
     @Test
-    protected final void lastRateLimit_shouldBeEmpty_whenNoResponseReportedAQuota() throws Exception {
+    protected final void lastRemaining_shouldBeEmpty_whenNoResponseReportedAQuota() throws Exception {
         stub(GET, ITEM, json("{}"));
         final C client = client();
 
         caller(client).send(get(ITEM));
 
-        assertThat(vendor().lastRateLimit(client)).isEmpty();
+        assertThat(vendor().lastRemaining(client)).isEmpty();
     }
 
     @Test
-    protected final void lastRateLimit_shouldReadTheQuota_whenASuccessReportsOne() throws Exception {
+    protected final void lastRemaining_shouldReadTheQuota_whenASuccessReportsOne() throws Exception {
         stub(GET, ITEM, vendor().quota(7, Instant.now().plus(HOUR)));
         final C client = client();
 
         caller(client).send(get(ITEM));
 
-        assertThat(vendor().lastRateLimit(client)).isPresent();
+        assertThat(vendor().lastRemaining(client)).hasValue(7);
     }
 
     @Test
-    protected final void lastRateLimit_shouldReadTheQuota_whenAnErrorReportsOne() {
+    protected final void lastRemaining_shouldReadTheQuota_whenAnErrorReportsOne() {
         stub(GET, ITEM, vendor().quota(7, Instant.now().plus(HOUR)).status(404));
         final C client = client();
 
         catchThrowable(() -> caller(client).send(get(ITEM)));
 
-        assertThat(vendor().lastRateLimit(client)).isPresent();
+        assertThat(vendor().lastRemaining(client)).hasValue(7);
     }
 
     @Test
-    protected final void lastRateLimit_shouldReadTheQuota_whenTheBodyIsStreamed() throws Exception {
+    protected final void lastRemaining_shouldReadTheQuota_whenTheBodyIsStreamed() throws Exception {
         stub(GET, ITEM, vendor().quota(7, Instant.now().plus(HOUR)));
         final C client = client();
 
         caller(client).stream(get(ITEM), response -> response.body().readAllBytes());
 
-        assertThat(vendor().lastRateLimit(client)).isPresent();
+        assertThat(vendor().lastRemaining(client)).hasValue(7);
     }
 
     @Test

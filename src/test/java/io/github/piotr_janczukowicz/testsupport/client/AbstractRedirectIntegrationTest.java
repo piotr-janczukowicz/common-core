@@ -21,13 +21,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * What every client does with a redirect: it drops the credentials and the extra headers when the target is on another
- * origin and never brings them back, follows a same-origin redirect with its method and body only where that is safe,
- * stops at the hop limit, reopens a stream body for a hop that repeats the method, and reports a failed redirect
- * without the query of the target.
+ * What every client does with a redirect: it drops the credentials of every way the vendor authenticates and the extra
+ * headers when the target is on another origin or leaves the API root, and never brings them back, follows a
+ * same-origin redirect with its method and body only where that is safe, stops at the hop limit, reopens a stream body
+ * for a hop that repeats the method, and reports a failed redirect without the query of the target.
  *
  * @param <C> the vendor client
  */
@@ -40,18 +41,20 @@ public abstract class AbstractRedirectIntegrationTest<C extends AutoCloseable> e
     private static final String START = "/start";
     private static final String TARGET = "/target";
 
-    @Test
-    protected final void send_shouldDropTheCredentials_whenRedirectIsCrossOrigin() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credentialCases")
+    protected final void send_shouldDropTheCredentials_whenRedirectIsCrossOrigin(final CredentialCase<C> credentials)
+            throws Exception {
         OTHER.stub(GET, onServer(TARGET), status(200));
         stub(GET, START, redirect(301, other(TARGET)));
-        final C client = client();
+        final C client = client(credentials);
 
         caller(client).send(get(START));
 
         final RecordedRequest first = requests().get(0);
         final RecordedRequest second = OTHER.requests().get(0);
         assertSoftly(softly -> {
-            vendor().credentialHeaders().forEach((name, value) -> {
+            credentials.sentHeaders().forEach((name, value) -> {
                 softly.assertThat(first.header(name))
                         .as(name + " on the first hop")
                         .contains(value);
@@ -77,37 +80,63 @@ public abstract class AbstractRedirectIntegrationTest<C extends AutoCloseable> e
         });
     }
 
-    @Test
-    protected final void send_shouldKeepTheCredentials_whenRedirectStaysOnTheOrigin() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credentialCases")
+    protected final void send_shouldKeepTheCredentials_whenRedirectStaysOnTheOrigin(final CredentialCase<C> credentials)
+            throws Exception {
         stub(GET, START, redirect(301, same(TARGET)));
         stub(GET, TARGET, status(200));
-        final C client = client();
+        final C client = client(credentials);
 
         caller(client).send(get(START));
 
         final RecordedRequest second = requests().get(1);
         assertSoftly(softly -> {
             softly.assertThat(second.path()).isEqualTo(onServer(TARGET));
-            vendor().credentialHeaders()
+            credentials
+                    .sentHeaders()
                     .forEach((name, value) ->
-                            softly.assertThat(second.header(name)).contains(value));
+                            softly.assertThat(second.header(name)).as(name).contains(value));
         });
     }
 
-    @Test
-    protected final void send_shouldNotRestoreTheCredentials_whenALaterHopReturnsToTheOriginalOrigin()
-            throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credentialCases")
+    protected final void send_shouldDropTheCredentials_whenARedirectLeavesTheApiRootOnTheOrigin(
+            final CredentialCase<C> credentials) throws Exception {
+        stub(GET, START, redirect(301, HTTP.uri("/outside")));
+        HTTP.stub(GET, "/outside", status(200));
+        final C client = client(credentials);
+
+        caller(client).send(get(START));
+
+        final RecordedRequest followed = requests().get(1);
+        assertSoftly(softly -> {
+            softly.assertThat(followed.path()).isEqualTo("/outside");
+            credentials
+                    .sentHeaders()
+                    .keySet()
+                    .forEach(name ->
+                            softly.assertThat(followed.header(name)).as(name).isEmpty());
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credentialCases")
+    protected final void send_shouldNotRestoreTheCredentials_whenALaterHopReturnsToTheOriginalOrigin(
+            final CredentialCase<C> credentials) throws Exception {
         stub(GET, START, redirect(301, other("/middle")));
         OTHER.stub(GET, onServer("/middle"), redirect(301, same("/end")));
         stub(GET, "/end", status(200));
-        final C client = client();
+        final C client = client(credentials);
 
         caller(client).send(get(START));
 
         final RecordedRequest last = requests().get(1);
         assertSoftly(softly -> {
             softly.assertThat(last.path()).isEqualTo(onServer("/end"));
-            vendor().credentialHeaders()
+            credentials
+                    .sentHeaders()
                     .keySet()
                     .forEach(name ->
                             softly.assertThat(last.header(name)).as(name).isEmpty());
@@ -165,7 +194,7 @@ public abstract class AbstractRedirectIntegrationTest<C extends AutoCloseable> e
 
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"PUT,301", "PATCH,301", "PATCH,302", "DELETE,301", "DELETE,302"})
-    protected final void send_shouldFollowWithMethodAndBody_whenARepositoryMovedOnTheOrigin(
+    protected final void send_shouldFollowWithMethodAndBody_whenTheResourceMovedOnTheOrigin(
             final HttpMethod method, final int status) throws Exception {
         stub(method, START, redirect(status, same("/renamed")));
         stub(method, "/renamed", status(200));

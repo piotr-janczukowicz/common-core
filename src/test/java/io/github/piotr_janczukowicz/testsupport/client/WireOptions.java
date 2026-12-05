@@ -16,6 +16,7 @@ import java.time.Duration;
  * @param connectTimeout the time to connect
  * @param responseTimeout the time to wait for the next bytes of a response
  * @param maxConcurrentRequests the number of requests in flight at most
+ * @param maxSlotWait the longest wait of a call for a free request slot
  * @param mutationInterval the least time between the starts of two requests that change state
  * @param retry the retry settings
  */
@@ -26,10 +27,12 @@ public record WireOptions(
         Duration connectTimeout,
         Duration responseTimeout,
         int maxConcurrentRequests,
+        Duration maxSlotWait,
         Duration mutationInterval,
         RetryConfiguration retry) {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration SLOT_WAIT = Duration.ofSeconds(10);
     private static final long MAX_RESPONSE_BYTES = 1024L * 1024;
 
     public WireOptions {
@@ -37,13 +40,15 @@ public record WireOptions(
         requireNonNull(pagination, "pagination");
         requireNonNull(connectTimeout, "connectTimeout");
         requireNonNull(responseTimeout, "responseTimeout");
+        requireNonNull(maxSlotWait, "maxSlotWait");
         requireNonNull(mutationInterval, "mutationInterval");
         requireNonNull(retry, "retry");
     }
 
     /**
      * The settings that keep a test fast: rate-limited requests are retried at once up to two attempts, a rate limit
-     * that asks for more than two seconds is not waited for, timeouts are two seconds, and mutations are not paced.
+     * that asks for more than two seconds is not waited for, timeouts are two seconds, a call waits ten seconds for a
+     * request slot, and mutations are not paced.
      *
      * @return the default options
      */
@@ -55,6 +60,7 @@ public record WireOptions(
                 TIMEOUT,
                 TIMEOUT,
                 100,
+                SLOT_WAIT,
                 Duration.ZERO,
                 fastRetry().build());
     }
@@ -66,7 +72,7 @@ public record WireOptions(
      *
      * @return a builder to adjust
      */
-    public static RetryConfiguration.Builder fastRetry() {
+    static RetryConfiguration.Builder fastRetry() {
         return RetryConfiguration.builder()
                 .minRateLimitWait(Duration.ZERO)
                 .rateLimitJitter(Duration.ZERO)
@@ -77,7 +83,7 @@ public record WireOptions(
                 .maxRateLimitAttempts(2);
     }
 
-    public WireOptions withToken(final String token) {
+    WireOptions withPagination(final PaginationConfiguration pagination) {
         return new WireOptions(
                 token,
                 pagination,
@@ -85,11 +91,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withPagination(final PaginationConfiguration pagination) {
+    WireOptions withMaxResponseBytes(final long maxResponseBytes) {
         return new WireOptions(
                 token,
                 pagination,
@@ -97,11 +104,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withMaxResponseBytes(final long maxResponseBytes) {
+    WireOptions withTimeouts(final Duration connectTimeout, final Duration responseTimeout) {
         return new WireOptions(
                 token,
                 pagination,
@@ -109,11 +117,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withTimeouts(final Duration connectTimeout, final Duration responseTimeout) {
+    WireOptions withMaxConcurrentRequests(final int maxConcurrentRequests) {
         return new WireOptions(
                 token,
                 pagination,
@@ -121,11 +130,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withMaxConcurrentRequests(final int maxConcurrentRequests) {
+    WireOptions withMaxSlotWait(final Duration maxSlotWait) {
         return new WireOptions(
                 token,
                 pagination,
@@ -133,11 +143,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withMutationInterval(final Duration mutationInterval) {
+    WireOptions withMutationInterval(final Duration mutationInterval) {
         return new WireOptions(
                 token,
                 pagination,
@@ -145,11 +156,12 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }
 
-    public WireOptions withRetry(final RetryConfiguration retry) {
+    WireOptions withRetry(final RetryConfiguration retry) {
         return new WireOptions(
                 token,
                 pagination,
@@ -157,6 +169,7 @@ public record WireOptions(
                 connectTimeout,
                 responseTimeout,
                 maxConcurrentRequests,
+                maxSlotWait,
                 mutationInterval,
                 retry);
     }

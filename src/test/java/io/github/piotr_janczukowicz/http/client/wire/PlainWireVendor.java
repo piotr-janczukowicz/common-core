@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.http.client.wire;
 
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.HttpMethod;
@@ -36,6 +37,7 @@ import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
 import io.github.piotr_janczukowicz.test.model.TestErrorBody;
 import io.github.piotr_janczukowicz.test.model.TestItem;
+import io.github.piotr_janczukowicz.testsupport.client.CredentialCase;
 import io.github.piotr_janczukowicz.testsupport.client.ErrorCase;
 import io.github.piotr_janczukowicz.testsupport.client.WireList;
 import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
@@ -71,6 +73,7 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
     @Override
     public PlainClient client(final URI server, final WireOptions options) {
         final HttpTransportConfiguration transport = HttpTransportConfiguration.builder()
+                .maxSlotWait(options.maxSlotWait())
                 .connectTimeout(options.connectTimeout())
                 .responseTimeout(options.responseTimeout())
                 .maxResponseBytes(options.maxResponseBytes())
@@ -127,8 +130,11 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
     }
 
     @Override
-    public Map<String, String> credentialHeaders() {
-        return Map.of("Authorization", "Bearer " + WireOptions.defaults().token());
+    public List<CredentialCase<PlainClient>> credentialCases() {
+        return List.of(new CredentialCase<>(
+                "bearer",
+                server -> client(server, WireOptions.defaults()),
+                Map.of("Authorization", "Bearer " + WireOptions.defaults().token())));
     }
 
     @Override
@@ -167,8 +173,9 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
     }
 
     @Override
-    public Optional<RateLimitHeaders> lastRateLimit(final PlainClient client) {
-        return Optional.ofNullable(client.quota().get());
+    public OptionalInt lastRemaining(final PlainClient client) {
+        final RateLimitHeaders quota = client.quota().get();
+        return quota == null ? OptionalInt.empty() : OptionalInt.of(quota.remaining());
     }
 
     @Override
@@ -187,6 +194,11 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
                 NextPages.link(),
                 Page::new);
         return new PlainList(first);
+    }
+
+    @Override
+    public void checkRateLimitException(final HttpException thrown, final Instant reset) {
+        assertThat(thrown.headers().get(PlainRateLimitDetector.RESET)).contains(String.valueOf(reset.getEpochSecond()));
     }
 
     @Override

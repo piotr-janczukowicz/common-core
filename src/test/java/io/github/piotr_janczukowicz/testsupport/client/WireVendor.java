@@ -2,14 +2,14 @@ package io.github.piotr_janczukowicz.testsupport.client;
 
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * What a wire suite needs to know about one vendor client: how to build it over a stub server, how the vendor words its
@@ -45,12 +45,12 @@ public interface WireVendor<C extends AutoCloseable> {
     String apiRoot();
 
     /**
-     * Returns the headers that the client sends with the default options and that a redirect to another origin must
-     * drop.
+     * Returns the ways the client authenticates. Every case sends credentials that a redirect to another origin must
+     * drop and that key the conditional cache; a call that sets the same headers itself replaces them.
      *
-     * @return the header names with the values the client sends
+     * @return the cases, at least one
      */
-    Map<String, String> credentialHeaders();
+    List<CredentialCase<C>> credentialCases();
 
     /**
      * Returns the unsuccessful responses the client maps to its exception types. Every case ends the call with the
@@ -63,7 +63,8 @@ public interface WireVendor<C extends AutoCloseable> {
     /**
      * Returns a response that rejects a request because of a rate limit, in the headers of the vendor.
      *
-     * @param retryAfter how long the client must wait before it tries again; zero asks for no wait
+     * @param retryAfter how long the client must wait before it tries again; a zero is written the way the vendor asks
+     *     for no wait, for example by leaving the header out
      * @param reset when the limit resets
      * @param remaining the requests left in the window
      * @return the response
@@ -80,12 +81,12 @@ public interface WireVendor<C extends AutoCloseable> {
     StubResponse quota(int remaining, Instant reset);
 
     /**
-     * Returns the quota the client read from its latest response.
+     * Returns the remaining requests of the quota that the client read from its latest response.
      *
      * @param client the vendor client
-     * @return the quota, or empty when no response reported one
+     * @return the remaining requests, or empty when no response reported a quota
      */
-    Optional<?> lastRateLimit(C client);
+    OptionalInt lastRemaining(C client);
 
     /**
      * Starts a list walk over a JSON array of objects with an {@code id}, with the pagination of the client.
@@ -98,16 +99,24 @@ public interface WireVendor<C extends AutoCloseable> {
     WireList list(C client, HttpCall call) throws IOException;
 
     /**
+     * Asserts the vendor details of the exception that the client throws when a rate limit outlasts its retries.
+     *
+     * @param thrown the exception, of type {@link #rateLimitException()}
+     * @param reset the reset time of the response that caused it
+     */
+    void checkRateLimitException(HttpException thrown, Instant reset);
+
+    /**
      * Returns the exception the client throws when a rate limit outlasts its retries.
      *
      * @return the exception type
      */
-    Class<? extends RuntimeException> rateLimitException();
+    Class<? extends HttpException> rateLimitException();
 
     /**
      * Returns the exception the client throws for a 404 that the call did not expect.
      *
      * @return the exception type
      */
-    Class<? extends RuntimeException> notFoundException();
+    Class<? extends HttpException> notFoundException();
 }

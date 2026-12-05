@@ -19,18 +19,22 @@ import io.github.piotr_janczukowicz.test.http.StubHttpServer;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.RecordedRequest;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * What every client does when it walks a list: it follows the {@code Link} header page by page in order, resolves a
  * relative link against the request, sends an encoded cursor as the server wrote it, sends the headers of the call on
  * every page, refuses a link to another origin, requests a failed page again, stops at a loop or at the page limit,
- * requests a page only when the caller needs it, and keeps a failed walk usable.
+ * requests a page only when the caller needs it, keeps a failed walk usable, and frees its request slot when a stream
+ * ends early.
  *
  * @param <C> the vendor client
  */
@@ -170,10 +174,12 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
         });
     }
 
-    @Test
-    protected final void next_shouldSendTheHeadersOfTheCallOnEveryPage_whenTheWalkFollowsALink() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("credentialCases")
+    protected final void next_shouldSendTheHeadersOfTheCallOnEveryPage_whenTheWalkFollowsALink(
+            final CredentialCase<C> credentials) throws Exception {
         stubPages(3);
-        final C client = client();
+        final C client = client(credentials);
 
         vendor().list(client, get(ITEMS).withHeader("X-Call", "kept")).all();
 
@@ -184,7 +190,8 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
                 softly.assertThat(request.header("X-Call"))
                         .as(request.rawQuery())
                         .contains("kept");
-                vendor().credentialHeaders()
+                credentials
+                        .sentHeaders()
                         .forEach((name, value) ->
                                 softly.assertThat(request.header(name)).as(name).contains(value));
             }
@@ -287,7 +294,7 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(PaginationLoopException.class);
-            softly.assertThat(requests()).hasSizeLessThanOrEqualTo(4);
+            softly.assertThat(requests()).hasSize(3);
         });
     }
 
@@ -332,27 +339,31 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
     @Test
     protected final void stream_shouldRequestOnlyTheFirstPage_whenTheCallerTakesTheFirstItem() throws Exception {
         stubPages(3);
-        final C client = client();
+        final C client = client(slotOptions());
 
         final Optional<Long> first = vendor().list(client, get(ITEMS)).stream().findFirst();
 
+        final int followUp = caller(client).send(get(ITEMS)).statusCode();
         assertSoftly(softly -> {
             softly.assertThat(first).contains(1L);
-            softly.assertThat(requests()).hasSize(1);
+            softly.assertThat(followUp).isEqualTo(200);
+            softly.assertThat(requests()).hasSize(2);
         });
     }
 
     @Test
     protected final void stream_shouldNotRequestAPageItDoesNotNeed_whenTheCallerStopsEarly() throws Exception {
         stubPages(3);
-        final C client = client();
+        final C client = client(slotOptions());
 
         final List<Long> ids =
                 vendor().list(client, get(ITEMS)).stream().limit(3).collect(Collectors.toList());
 
+        final int followUp = caller(client).send(get(ITEMS)).statusCode();
         assertSoftly(softly -> {
             softly.assertThat(ids).containsExactly(1L, 2L, 3L);
-            softly.assertThat(requests()).hasSize(2);
+            softly.assertThat(followUp).isEqualTo(200);
+            softly.assertThat(requests()).hasSize(3);
         });
     }
 
@@ -370,6 +381,10 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
             softly.assertThat(failure).isInstanceOf(ResponseTooLargeException.class);
             softly.assertThat(second.orElseThrow().ids()).containsExactly(3L, 4L);
         });
+    }
+
+    private static WireOptions slotOptions() {
+        return WireOptions.defaults().withMaxConcurrentRequests(1).withMaxSlotWait(Duration.ofSeconds(2));
     }
 
     private void stubPages(final int pages) {
