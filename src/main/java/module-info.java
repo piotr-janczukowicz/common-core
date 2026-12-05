@@ -27,7 +27,9 @@ module common.core {
     exports io.github.piotr_janczukowicz.http.client.authentication;
     exports io.github.piotr_janczukowicz.http.client.internal to
             io.github.piotr_janczukowicz.githubclient,
-            io.github.piotr_janczukowicz.gitlabclient;
+            io.github.piotr_janczukowicz.githubrestclient,
+            io.github.piotr_janczukowicz.gitlabclient,
+            io.github.piotr_janczukowicz.gitlabrestclient;
     exports io.github.piotr_janczukowicz.http.transport;
     exports io.github.piotr_janczukowicz.http.uri;
     exports io.github.piotr_janczukowicz.uri;
