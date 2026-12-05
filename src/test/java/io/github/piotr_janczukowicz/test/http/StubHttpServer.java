@@ -9,20 +9,33 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.http.Fault;
+import com.github.tomakehurst.wiremock.http.HttpHeader;
+import com.github.tomakehurst.wiremock.http.HttpHeaders;
 import com.github.tomakehurst.wiremock.http.RequestListener;
 import com.github.tomakehurst.wiremock.matching.RequestPattern;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpStatus;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.zip.GZIPOutputStream;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullUnmarked;
 import org.junit.jupiter.api.extension.AfterAllCallback;
@@ -68,6 +81,22 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
         return new StubResponse().connectionReset();
     }
 
+    public static StubResponse emptyResponse() {
+        return new StubResponse().fault(Fault.EMPTY_RESPONSE);
+    }
+
+    public static StubResponse malformedChunk() {
+        return new StubResponse().fault(Fault.MALFORMED_RESPONSE_CHUNK);
+    }
+
+    public static StubResponse randomDataThenClose() {
+        return new StubResponse().fault(Fault.RANDOM_DATA_THEN_CLOSE);
+    }
+
+    public StubHttpServer secondOrigin() {
+        return new StubHttpServer("localhost");
+    }
+
     public void stub(final HttpMethod method, final String path, final int status) {
         stub(method, path, status(status));
     }
@@ -75,14 +104,48 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
     public void stub(final HttpMethod method, final String path, final StubResponse... responses) {
         requireNonNull(method, "method");
         requireNonNull(responses, "responses");
+        stubAll(() -> requestFor(method, path), responses);
+    }
 
+    public void stub(
+            final HttpMethod method,
+            final String path,
+            final Map<String, String> query,
+            final StubResponse... responses) {
+        requireNonNull(method, "method");
+        requireNonNull(query, "query");
+        requireNonNull(responses, "responses");
+        query.forEach((name, value) -> {
+            requireNonNull(name, "query name");
+            requireNonNull(value, "query value");
+        });
+        stubAll(
+                () -> {
+                    final MappingBuilder request = requestFor(method, path);
+                    query.forEach((name, value) -> request.withQueryParam(name, equalTo(value)));
+                    return request;
+                },
+                responses);
+    }
+
+    public List<RecordedRequest> requests() {
+        ensureStarted();
+        final List<ServeEvent> events = new ArrayList<>(server.getAllServeEvents());
+        final List<RecordedRequest> recorded = new ArrayList<>(events.size());
+        for (int i = events.size() - 1; i >= 0; i--) {
+            recorded.add(RecordedRequest.of(events.get(i)));
+        }
+        return List.copyOf(recorded);
+    }
+
+    private void stubAll(final Supplier<MappingBuilder> request, final StubResponse... responses) {
         if (responses.length == 0) {
             throw new IllegalArgumentException("responses must not be empty");
         }
         ensureStarted();
 
         if (responses.length == 1) {
-            server.stubFor(requestFor(method, path).willReturn(responses[0].toResponse()));
+            server.stubFor(request.get().willReturn(responses[0].toResponse()));
             return;
         }
 
@@ -90,7 +153,7 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
         String fromState = Scenario.STARTED;
         for (int i = 0; i < responses.length; i++) {
             final String toState = String.valueOf(i + 1);
-            server.stubFor(requestFor(method, path)
+            server.stubFor(request.get()
                     .inScenario(scenario)
                     .whenScenarioStateIs(fromState)
                     .willSetStateTo(toState)
@@ -222,12 +285,12 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
     public static final class StubResponse {
 
         private int status = HttpStatus.OK.code();
-        private final Map<String, String> headers = new LinkedHashMap<>();
+        private final Map<String, List<String>> headers = new LinkedHashMap<>();
         private HttpBody body = HttpBody.absent();
         private Duration delay;
         private Duration chunkedDribbleDelay;
         private int chunkCount;
-        private boolean connectionReset;
+        private Fault fault;
 
         private StubResponse() {}
 
@@ -239,7 +302,14 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
         public StubResponse header(final String name, final String value) {
             requireNonNull(name, "name");
             requireNonNull(value, "value");
-            headers.put(name, value);
+            headers.put(name, new ArrayList<>(List.of(value)));
+            return this;
+        }
+
+        public StubResponse addHeader(final String name, final String value) {
+            requireNonNull(name, "name");
+            requireNonNull(value, "value");
+            headers.computeIfAbsent(name, key -> new ArrayList<>()).add(value);
             return this;
         }
 
@@ -260,17 +330,32 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
         }
 
         public StubResponse connectionReset() {
-            this.connectionReset = true;
+            return fault(Fault.CONNECTION_RESET_BY_PEER);
+        }
+
+        public StubResponse gzipBody(final byte[] bytes) {
+            requireNonNull(bytes, "bytes");
+            final ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+            try (GZIPOutputStream gzip = new GZIPOutputStream(compressed)) {
+                gzip.write(bytes);
+            } catch (final IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+            return header("Content-Encoding", "gzip").body(compressed.toByteArray());
+        }
+
+        private StubResponse fault(final Fault fault) {
+            this.fault = fault;
             return this;
         }
 
         private ResponseDefinitionBuilder toResponse() {
-            if (connectionReset) {
-                return aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER);
+            if (fault != null) {
+                return aResponse().withFault(fault);
             }
 
             final ResponseDefinitionBuilder response = aResponse().withStatus(status);
-            headers.forEach(response::withHeader);
+            headers.forEach((name, values) -> response.withHeader(name, values.toArray(String[]::new)));
             if (!body.isAbsent()) {
                 response.withBody(body.bytes());
             }
@@ -281,6 +366,50 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
                 response.withChunkedDribbleDelay(chunkCount, (int) chunkedDribbleDelay.toMillis());
             }
             return response;
+        }
+    }
+
+    public record RecordedRequest(
+            HttpMethod method,
+            String path,
+            String rawQuery,
+            Map<String, List<String>> headers,
+            byte[] body,
+            Instant receivedAt) {
+
+        public Optional<String> header(final String name) {
+            return headerValues(name).stream().findFirst();
+        }
+
+        public List<String> headerValues(final String name) {
+            requireNonNull(name, "name");
+            return headers.entrySet().stream()
+                    .filter(entry -> entry.getKey().equalsIgnoreCase(name))
+                    .findFirst()
+                    .map(Map.Entry::getValue)
+                    .orElse(List.of());
+        }
+
+        public String bodyText() {
+            return new String(body, StandardCharsets.UTF_8);
+        }
+
+        private static RecordedRequest of(final ServeEvent event) {
+            final var request = event.getRequest();
+            final String url = request.getUrl();
+            final int split = url.indexOf('?');
+            final HttpHeaders requestHeaders = request.getHeaders();
+            final Map<String, List<String>> headers = new LinkedHashMap<>();
+            for (final HttpHeader header : requestHeaders.all()) {
+                headers.put(header.key(), List.copyOf(header.values()));
+            }
+            return new RecordedRequest(
+                    HttpMethod.valueOf(request.getMethod().getName()),
+                    split < 0 ? url : url.substring(0, split),
+                    split < 0 ? "" : url.substring(split + 1),
+                    Map.copyOf(headers),
+                    request.getBody(),
+                    request.getLoggedDate().toInstant());
         }
     }
 }
