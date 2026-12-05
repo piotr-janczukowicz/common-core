@@ -20,6 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,6 +89,100 @@ public final class ListWalks {
         requireNonNull(next, "next");
         requireNonNull(factory, "factory");
         return new Session<>(executor, codec, pagination, target, query, shape, next, factory).fetchFirst();
+    }
+
+    /**
+     * Requests the first page of the list that a call names, after checking the call and the kind of the page request.
+     * The call is checked first, then the kind, so a call that is refused is refused whatever the kind.
+     *
+     * @param executor sends the requests, with the credentials of the client
+     * @param codec reads the body of each page
+     * @param pagination the page size and the limit of pages
+     * @param call the {@code GET} of the list, without a body; its query and headers apply to every page
+     * @param kind the kind of the page request the caller made
+     * @param hasPerPage whether that request names a page size
+     * @param query the page to start at
+     * @param shape what the list returns
+     * @param next decides where the walk goes after a page
+     * @param factory builds the page type of the service
+     * @return the first page; the others are requested when they are asked for
+     * @param <K> the enum of page request kinds of the service
+     * @param <T> type of an item
+     * @param <D> type of the extra detail of a page
+     * @param <P> the page type
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code call} has no API path (checked first), is not a {@code GET} or has a
+     *     body; otherwise if the shape does not accept the kind, or the request names a page size and the shape takes
+     *     none; otherwise as {@link #start(HttpClientExecutor, JsonCodec, PaginationConfiguration, PageTarget,
+     *     PageQuery, ListShape, NextPage, PageFactory)}
+     * @throws IOException if the request fails
+     */
+    public static <K extends Enum<K>, T, D, P extends AbstractPage<T, P>> P start(
+            final HttpClientExecutor executor,
+            final JsonCodec codec,
+            final PaginationConfiguration pagination,
+            final HttpCall call,
+            final K kind,
+            final boolean hasPerPage,
+            final PageQuery query,
+            final ListShape<K, T, D> shape,
+            final NextPage<PageBody<T, D>> next,
+            final PageFactory<PageBody<T, D>, P> factory)
+            throws IOException {
+        requireNonNull(shape, "shape");
+        final PageTarget target = PageTarget.of(call);
+        shape.requireSupported(kind, hasPerPage);
+        return start(executor, codec, pagination, target, query, shape, next, factory);
+    }
+
+    /**
+     * The walk's view of a page request, with the parameters that name the page collected from a service's request.
+     *
+     * @param addQuery adds the query parameters that name the page, in the order they are sent
+     * @param perPage the page size the request names, or empty if it names none
+     * @param isNone whether the request asks for no paging, so that no page size is sent either
+     * @param firstPage the number of the page the walk starts at, counted from one
+     * @return the page query
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code firstPage} is below one
+     */
+    public static PageQuery pageQuery(
+            final Consumer<Map<String, String>> addQuery,
+            final OptionalInt perPage,
+            final boolean isNone,
+            final int firstPage) {
+        requireNonNull(addQuery, "addQuery");
+        final Map<String, String> parameters = new LinkedHashMap<>();
+        addQuery.accept(parameters);
+        return new PageQuery(parameters, perPage, isNone, firstPage);
+    }
+
+    /**
+     * Checks the kind of a page request and adds its page parameters to a call that is sent once, not as a walk.
+     *
+     * @param call the call
+     * @param kind the kind of the page request
+     * @param none the kind of a request without paging, which every list accepts
+     * @param kinds the kinds the endpoint accepts besides {@code none}
+     * @param query the page to ask for
+     * @param pagination the page size of a request that names none
+     * @return new call
+     * @param <K> the enum of page request kinds of the service
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the endpoint does not accept the kind, the request names a page size above
+     *     {@value PaginationConfiguration#MAX_PER_PAGE}, or the query of the call already holds a parameter that the
+     *     page query sets
+     */
+    public static <K extends Enum<K>> HttpCall pageParameters(
+            final HttpCall call,
+            final K kind,
+            final K none,
+            final Set<K> kinds,
+            final PageQuery query,
+            final PaginationConfiguration pagination) {
+        requireNonNull(call, "call");
+        ListShape.requireKind(kind, none, kinds);
+        return withPageParameters(call, query, pagination);
     }
 
     /**

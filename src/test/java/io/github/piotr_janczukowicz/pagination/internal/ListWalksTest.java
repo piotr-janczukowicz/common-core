@@ -721,6 +721,220 @@ class ListWalksTest {
     }
 
     @Test
+    void pageQuery_shouldCollectTheParametersThatTheConsumerAdds_whenBuildingTheQuery() {
+        final PageQuery query = ListWalks.pageQuery(
+                parameters -> {
+                    parameters.put("page", "4");
+                    parameters.put("sort", "name");
+                },
+                OptionalInt.of(20),
+                false,
+                4);
+
+        assertSoftly(softly -> {
+            softly.assertThat(query.parameters()).containsExactly(Map.entry("page", "4"), Map.entry("sort", "name"));
+            softly.assertThat(query.perPage()).hasValue(20);
+            softly.assertThat(query.isNone()).isFalse();
+            softly.assertThat(query.firstPage()).isEqualTo(4);
+        });
+    }
+
+    @Test
+    void pageQuery_shouldThrowNullPointerException_whenAnArgumentIsNull() {
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> ListWalks.pageQuery(null, OptionalInt.empty(), false, 1)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("addQuery");
+            softly.assertThat(catchThrowable(() -> ListWalks.pageQuery(parameters -> {}, null, false, 1)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("perPage");
+        });
+    }
+
+    @Test
+    void pageParameters_shouldAddThePageParameters_whenTheKindIsAccepted() {
+        final HttpCall call = HttpCall.get("/items").withQuery(Map.of("state", "open"));
+
+        final HttpCall result = ListWalks.pageParameters(
+                call, Kind.PAGE, Kind.NONE, Set.of(Kind.PAGE), pageQuery(2), PaginationConfiguration.defaults());
+
+        assertThat(result.query())
+                .containsExactly(
+                        Map.entry("state", List.of("open")),
+                        Map.entry("page", List.of("2")),
+                        Map.entry("per_page", List.of("100")));
+    }
+
+    @Test
+    void pageParameters_shouldAcceptTheKindWithoutPaging_whenItIsNotListedAmongTheKinds() {
+        final HttpCall call = HttpCall.get("/items");
+
+        final HttpCall result = ListWalks.pageParameters(
+                call,
+                Kind.NONE,
+                Kind.NONE,
+                Set.of(),
+                new PageQuery(Map.of(), OptionalInt.empty(), true, 1),
+                PaginationConfiguration.defaults());
+
+        assertThat(result.query()).isEmpty();
+    }
+
+    @Test
+    void pageParameters_shouldRefuse_whenTheKindIsNotAccepted() {
+        final HttpCall call = HttpCall.get("/items");
+
+        final Throwable thrown = catchThrowable(() -> ListWalks.pageParameters(
+                call, Kind.CURSOR, Kind.NONE, Set.of(Kind.PAGE), pageQuery(1), PaginationConfiguration.defaults()));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not accept a CURSOR page request");
+    }
+
+    @Test
+    void pageParameters_shouldThrowNullPointerException_whenTheCallIsNull() {
+        final Throwable thrown = catchThrowable(() -> ListWalks.pageParameters(
+                null, Kind.PAGE, Kind.NONE, Set.of(Kind.PAGE), pageQuery(1), PaginationConfiguration.defaults()));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("call");
+    }
+
+    @Test
+    void start_shouldRequestTheFirstPageOfTheCall_whenTheCallIsAPlainGetAndTheKindIsSupported() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page("[{\"id\":1}]"));
+        final HttpCall call =
+                HttpCall.get("/items").withQuery(Map.of("state", "open")).withHeaders(HttpHeaders.of("X-Scope", "a"));
+
+        final ItemPage first;
+        try (HttpClient client = executor(scripted)) {
+            first = ListWalks.start(
+                    client,
+                    JSON,
+                    PaginationConfiguration.defaults(),
+                    call,
+                    Kind.PAGE,
+                    false,
+                    pageQuery(1),
+                    shape(),
+                    LINK,
+                    ItemPage::new);
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(scripted.request(0).uri().getRawQuery()).isEqualTo("state=open&page=1&per_page=100");
+            softly.assertThat(scripted.request(0).headers().get("X-Scope")).hasValue("a");
+            softly.assertThat(first.items()).containsExactly(new TestItem(1));
+        });
+    }
+
+    @Test
+    void start_shouldRefuseTheCallBeforeTheKind_whenBothAreWrong() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page("[]"));
+        final HttpCall call = HttpCall.post("/items");
+
+        final Throwable thrown;
+        try (HttpClient client = executor(scripted)) {
+            thrown = catchThrowable(() -> ListWalks.start(
+                    client,
+                    JSON,
+                    PaginationConfiguration.defaults(),
+                    call,
+                    Kind.CURSOR,
+                    false,
+                    pageQuery(1),
+                    shape(),
+                    LINK,
+                    ItemPage::new));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("must be a GET");
+            softly.assertThat(scripted.calls()).isZero();
+        });
+    }
+
+    @Test
+    void start_shouldRefuseTheKind_whenTheShapeDoesNotAcceptIt() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page("[]"));
+        final HttpCall call = HttpCall.get("/items");
+
+        final Throwable thrown;
+        try (HttpClient client = executor(scripted)) {
+            thrown = catchThrowable(() -> ListWalks.start(
+                    client,
+                    JSON,
+                    PaginationConfiguration.defaults(),
+                    call,
+                    Kind.CURSOR,
+                    false,
+                    pageQuery(1),
+                    shape(),
+                    LINK,
+                    ItemPage::new));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("does not accept a CURSOR page request");
+            softly.assertThat(scripted.calls()).isZero();
+        });
+    }
+
+    @Test
+    void start_shouldRefuseAPageSize_whenTheShapeTakesNone() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page("[]"));
+        final HttpCall call = HttpCall.get("/items");
+
+        final Throwable thrown;
+        try (HttpClient client = executor(scripted)) {
+            thrown = catchThrowable(() -> ListWalks.start(
+                    client,
+                    JSON,
+                    PaginationConfiguration.defaults(),
+                    call,
+                    Kind.PAGE,
+                    true,
+                    pageQuery(1),
+                    shape().withoutPerPage(),
+                    LINK,
+                    ItemPage::new));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("does not accept a page size");
+            softly.assertThat(scripted.calls()).isZero();
+        });
+    }
+
+    @Test
+    void start_shouldThrowNullPointerException_whenTheCallIsNull() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page("[]"));
+
+        final Throwable thrown;
+        try (HttpClient client = executor(scripted)) {
+            thrown = catchThrowable(() -> ListWalks.start(
+                    client,
+                    JSON,
+                    PaginationConfiguration.defaults(),
+                    null,
+                    Kind.PAGE,
+                    false,
+                    pageQuery(1),
+                    shape(),
+                    LINK,
+                    ItemPage::new));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("call");
+    }
+
+    @Test
     void withPageParameters_shouldAddNothing_whenTheQueryAsksForNoPaging() {
         final HttpCall call = HttpCall.get("/items").withQuery(Map.of("state", "open"));
 
