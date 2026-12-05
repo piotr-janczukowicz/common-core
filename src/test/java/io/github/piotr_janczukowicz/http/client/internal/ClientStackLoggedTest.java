@@ -17,6 +17,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import nl.altindag.log.LogCaptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -232,6 +233,89 @@ class ClientStackLoggedTest {
     }
 
     @Test
+    void assembleClient_shouldReturnTheClientBuiltOverTheStack_whenNothingRefuses() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final HttpTransport[] built = new HttpTransport[1];
+        final String client = assembleClient(scripted.transport(), stack -> {
+            built[0] = stack;
+            return "client";
+        });
+
+        assertSoftly(softly -> {
+            softly.assertThat(client).isEqualTo("client");
+            softly.assertThat(built[0]).isNotNull().isNotSameAs(scripted.transport());
+            softly.assertThat(scripted.isClosed()).isFalse();
+        });
+    }
+
+    @Test
+    void assembleClient_shouldCloseTheStackAndRethrow_whenTheClientIsRefused() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+        final RuntimeException refusal = new IllegalArgumentException("refused");
+
+        final Throwable thrown = catchThrowable(() -> assembleClient(scripted.transport(), stack -> {
+            throw refusal;
+        }));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isSameAs(refusal);
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void assembleClient_shouldKeepTheRefusalWithTheCloseFailureSuppressed_whenClosingTheStackFails() {
+        final RuntimeException closeFailure = new IllegalStateException("close failed");
+        final RuntimeException refusal = new IllegalArgumentException("refused");
+
+        final Throwable thrown =
+                catchThrowable(() -> assembleClient(HttpTransportMocks.failingToClose(closeFailure), stack -> {
+                    throw refusal;
+                }));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isSameAs(refusal);
+            softly.assertThat(thrown.getSuppressed()).containsExactly(closeFailure);
+        });
+    }
+
+    @Test
+    void assembleClient_shouldCloseTheBaseAndThrowNullPointerException_whenTheStackIsRefused() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown = catchThrowable(() -> ClientStack.assembleClient(
+                scripted.transport(),
+                HttpTransportConfiguration.defaults(),
+                RetryConfiguration.defaults(),
+                RateLimitDetector.defaults(),
+                null,
+                ConditionalCacheConfiguration.defaults(),
+                Set.of(),
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE,
+                stack -> "client"));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("mutationInterval");
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
+    void assembleClient_shouldCloseTheStackAndThrowNullPointerException_whenTheClientFunctionIsNull() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+
+        final Throwable thrown = catchThrowable(() -> assembleClient(scripted.transport(), null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("client");
+            softly.assertThat(scripted.isClosed()).isTrue();
+        });
+    }
+
+    @Test
     void assemble_shouldThrowNullPointerException_whenTheBaseIsNull() {
         final Throwable thrown = catchThrowable(() -> ClientStack.assemble(
                 null,
@@ -246,6 +330,21 @@ class ClientStackLoggedTest {
                 BASE));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("base");
+    }
+
+    private static <C> C assembleClient(final HttpTransport base, final Function<HttpTransport, C> client) {
+        return ClientStack.assembleClient(
+                base,
+                HttpTransportConfiguration.defaults(),
+                RetryConfiguration.defaults(),
+                RateLimitDetector.defaults(),
+                Duration.ZERO,
+                ConditionalCacheConfiguration.defaults(),
+                Set.of(),
+                RetryingHttpTransport::new,
+                "Sample",
+                BASE,
+                client);
     }
 
     private static HttpTransport assemble(

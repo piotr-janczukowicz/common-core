@@ -15,6 +15,7 @@ import io.github.piotr_janczukowicz.util.IoUtils;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Set;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -97,6 +98,51 @@ public final class ClientStack {
                     .log();
             IoUtils.closeSuppressing(base, rejected);
             throw rejected;
+        }
+    }
+
+    /**
+     * Stacks the decorators like {@link #assemble}, then builds the client over the stack. If the client is refused,
+     * the stack and so {@code base} are closed, a close failure is suppressed under the refusal, and the refusal is
+     * rethrown.
+     *
+     * @param base transport at the bottom of the stack, closed with the stack or on a refusal
+     * @param transport limit on requests in flight and the wait for a slot
+     * @param retry retry settings
+     * @param detector recognizes rate-limited responses
+     * @param mutationInterval least time between the starts of two mutations; zero leaves mutations unpaced
+     * @param cache limits of the conditional cache
+     * @param varyingHeaders request header names whose values key the conditional cache
+     * @param retryLayer adds the retry layer over the pacing layer
+     * @param vendor name of the service, for the log
+     * @param baseUri base URI of the client, for the log
+     * @param client builds the client over the top of the stack
+     * @param <C> the client type
+     * @return what {@code client} returned
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if a decorator refuses its settings
+     */
+    // One argument per layer of the stack, as in assemble, plus the client.
+    @SuppressWarnings("PMD.ExcessiveParameterList")
+    public static <C> C assembleClient(
+            final HttpTransport base,
+            final HttpTransportConfiguration transport,
+            final RetryConfiguration retry,
+            final RateLimitDetector detector,
+            final Duration mutationInterval,
+            final ConditionalCacheConfiguration cache,
+            final Set<String> varyingHeaders,
+            final RetryLayer retryLayer,
+            final String vendor,
+            final URI baseUri,
+            final Function<HttpTransport, C> client) {
+        final HttpTransport stack = assemble(
+                base, transport, retry, detector, mutationInterval, cache, varyingHeaders, retryLayer, vendor, baseUri);
+        try {
+            return requireNonNull(client, "client").apply(stack);
+        } catch (final RuntimeException refused) {
+            IoUtils.closeSuppressing(stack, refused);
+            throw refused;
         }
     }
 
