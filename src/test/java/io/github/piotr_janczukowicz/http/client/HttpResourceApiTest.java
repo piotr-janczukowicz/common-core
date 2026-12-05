@@ -71,6 +71,15 @@ class HttpResourceApiTest {
     }
 
     @Test
+    void caller_shouldReturnTheCallerOfTheConstructor_whenCalledBySubclass() {
+        try (final HttpClient client = client()) {
+            final HttpClientCaller caller = new HttpClientCaller(client, PlainJsonCodec.create());
+
+            assertThat(new ItemApi(caller).callerOfThisApi()).isSameAs(caller);
+        }
+    }
+
+    @Test
     void of_shouldThrow_whenPathIsNull() {
         final Throwable thrown = catchThrowable(() -> HttpCall.of(HttpMethod.GET, (String) null));
 
@@ -141,6 +150,10 @@ class HttpResourceApiTest {
 
         private ItemApi(final AbstractHttpCaller caller) {
             super(caller);
+        }
+
+        AbstractHttpCaller callerOfThisApi() {
+            return caller();
         }
 
         @Override

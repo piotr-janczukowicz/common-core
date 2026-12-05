@@ -19,7 +19,7 @@ import java.util.Set;
  */
 public abstract class HttpResourceApi {
 
-    private final AbstractHttpCaller textCaller;
+    private final AbstractHttpCaller caller;
 
     /**
      * Resource API that reads its text answers through {@code caller}.
@@ -28,7 +28,16 @@ public abstract class HttpResourceApi {
      * @throws NullPointerException if {@code caller} is {@code null}
      */
     protected HttpResourceApi(final AbstractHttpCaller caller) {
-        this.textCaller = requireNonNull(caller, "caller");
+        this.caller = requireNonNull(caller, "caller");
+    }
+
+    /**
+     * The caller that sends the calls of this resource.
+     *
+     * @return the caller given to the constructor
+     */
+    protected final AbstractHttpCaller caller() {
+        return caller;
     }
 
     /**
@@ -118,7 +127,7 @@ public abstract class HttpResourceApi {
      * @throws NullPointerException if {@code call} is {@code null}
      */
     protected final String fetchText(final HttpCall call) throws IOException {
-        return text(textCaller.send(requireNonNull(call, "call")));
+        return text(caller.send(requireNonNull(call, "call")));
     }
 
     /**
@@ -132,8 +141,7 @@ public abstract class HttpResourceApi {
      * @throws NullPointerException if {@code call} is {@code null}
      */
     protected final Optional<String> findText(final HttpCall call) throws IOException {
-        final HttpResponse response =
-                textCaller.send(requireNonNull(call, "call"), Set.of(HttpStatus.NOT_FOUND.code()));
+        final HttpResponse response = caller.send(requireNonNull(call, "call"), Set.of(HttpStatus.NOT_FOUND.code()));
         return response.hasStatus(HttpStatus.NOT_FOUND) ? Optional.empty() : Optional.of(text(response));
     }
 

@@ -17,8 +17,6 @@ import java.util.Optional;
  */
 public abstract class HttpGenericApi<R extends HttpGenericRequest> extends HttpResourceApi {
 
-    private final AbstractHttpCaller caller;
-
     /**
      * Generic API that sends through {@code caller}.
      *
@@ -27,7 +25,6 @@ public abstract class HttpGenericApi<R extends HttpGenericRequest> extends HttpR
      */
     protected HttpGenericApi(final AbstractHttpCaller caller) {
         super(caller);
-        this.caller = caller;
     }
 
     /**
@@ -44,7 +41,7 @@ public abstract class HttpGenericApi<R extends HttpGenericRequest> extends HttpR
      */
     public final <T> T fetch(final R request, final JsonType<T> type) throws IOException {
         requireNonNull(type, "type");
-        return caller.fetch(toCall(request), type);
+        return caller().fetch(toCall(request), type);
     }
 
     /**
@@ -56,7 +53,7 @@ public abstract class HttpGenericApi<R extends HttpGenericRequest> extends HttpR
      * @throws NullPointerException if {@code request} is {@code null}
      */
     public final HttpResponse send(final R request) throws IOException {
-        return caller.send(toCall(request));
+        return caller().send(toCall(request));
     }
 
     /**
