@@ -846,7 +846,10 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
             thrown = catchThrowable(() -> query(graphql));
         }
 
-        assertThat(thrown).isInstanceOf(JacksonException.class);
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("the response body is not valid JSON")
+                .hasCauseInstanceOf(JacksonException.class);
     }
 
     @Test
@@ -860,7 +863,10 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
             thrown = catchThrowable(() -> query(graphql));
         }
 
-        assertThat(thrown).isInstanceOf(JacksonException.class);
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("the response body is not valid JSON")
+                .hasCauseInstanceOf(JacksonException.class);
     }
 
     @Test

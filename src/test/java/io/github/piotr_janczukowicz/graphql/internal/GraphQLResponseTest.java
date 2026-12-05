@@ -175,6 +175,9 @@ class GraphQLResponseTest {
     void read_shouldFail_whenTheBodyIsNotJson() {
         final Throwable thrown = catchThrowable(() -> read("not json"));
 
-        assertThat(thrown).isInstanceOf(JacksonException.class);
+        assertThat(thrown)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("the response body is not valid JSON")
+                .hasCauseInstanceOf(JacksonException.class);
     }
 }

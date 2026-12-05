@@ -64,7 +64,7 @@ public final class OperationSender {
      * @param <R> the result type
      * @return the mapped response
      * @throws IOException when the request fails
-     * @throws IllegalStateException when the response has no data
+     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data
      */
     public <R extends @Nullable Object> R send(final Planned<R> planned) throws IOException {
         final GraphQLResponse response =

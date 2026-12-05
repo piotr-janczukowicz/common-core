@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,10 +29,14 @@ final class GraphQLResponse {
      *
      * @param body the JSON body
      * @return the response
-     * @throws tools.jackson.core.JacksonException when the body is not JSON
+     * @throws IllegalStateException when the body is not valid JSON; the cause is the parse failure
      */
     static GraphQLResponse read(final byte[] body) {
-        return new GraphQLResponse(MAPPER.readTree(requireNonNull(body, "body")));
+        try {
+            return new GraphQLResponse(MAPPER.readTree(requireNonNull(body, "body")));
+        } catch (final JacksonException failure) {
+            throw new IllegalStateException("the response body is not valid JSON", failure);
+        }
     }
 
     /**

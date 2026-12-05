@@ -68,6 +68,7 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * @return what the lambda builds from the response
      * @throws NullPointerException if {@code selection} is {@code null}
      * @throws IOException when the request fails
+     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data
      * @throws GraphQLException when the response has errors, even with partial data
      */
     public final <R extends @Nullable Object> R query(final Function<Q, R> selection) throws IOException {
@@ -85,6 +86,7 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * @return what the lambda builds from the response
      * @throws NullPointerException if {@code selection} is {@code null}
      * @throws IOException when the request fails
+     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data
      * @throws GraphQLException when the response has errors, even with partial data
      */
     public final <R extends @Nullable Object> R mutate(final Function<M, R> selection) throws IOException {
@@ -108,7 +110,8 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * {@link io.github.piotr_janczukowicz.pagination.PaginationLoopException}; a page that says more follows but has no
      * end cursor fails with {@link IllegalStateException}. These checks run when the next page is requested, so they
      * never hide the items already read. A failed request surfaces as {@link java.io.UncheckedIOException}, and a
-     * response with errors as {@link GraphQLException}, both while the stream is consumed. The stream is sequential,
+     * response with errors as {@link GraphQLException}; a response body that is not valid JSON or has no data fails
+     * with {@link IllegalStateException}. All of these happen while the stream is consumed. The stream is sequential,
      * also after {@code parallel()}.
      *
      * @param selection builds the page from the selector and the paging to use
