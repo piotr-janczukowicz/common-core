@@ -17,6 +17,7 @@ import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer;
 import io.github.piotr_janczukowicz.testsupport.IntegrationTest;
+import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -63,6 +64,18 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
      * @return the client, which the test closes
      */
     protected abstract C client(URI server, String token, PaginationConfiguration pagination);
+
+    /**
+     * Creates a vendor client from the settings of a wire test. The default honours only the token and the pagination;
+     * a subclass that maps more of the options, for example through a {@code WireVendor}, overrides it.
+     *
+     * @param server the root of the server, without a path
+     * @param options the settings of the client
+     * @return the client, which the test closes
+     */
+    protected C client(final URI server, final WireOptions options) {
+        return client(server, options.token(), options.pagination());
+    }
 
     /**
      * Creates a GraphQL client of a vendor client.
