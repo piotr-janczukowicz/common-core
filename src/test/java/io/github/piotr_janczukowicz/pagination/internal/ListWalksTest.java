@@ -88,7 +88,7 @@ class ListWalksTest {
                     client,
                     PaginationConfiguration.defaults(),
                     new PageTarget("/items", Map.of("owned", List.of("true")), HttpHeaders.empty()),
-                    PageQuery.of(Map.of(), OptionalInt.empty(), true),
+                    new PageQuery(Map.of(), OptionalInt.empty(), true, 1),
                     shape(),
                     LINK);
         }
@@ -105,7 +105,7 @@ class ListWalksTest {
                     client,
                     PaginationConfiguration.builder().perPage(50).build(),
                     new PageTarget("/items", Map.of(), HttpHeaders.empty()),
-                    PageQuery.of(Map.of("page", "1"), OptionalInt.of(10), false),
+                    new PageQuery(Map.of("page", "1"), OptionalInt.of(10), false, 1),
                     shape(),
                     LINK);
         }
@@ -140,7 +140,7 @@ class ListWalksTest {
                     client,
                     PaginationConfiguration.defaults(),
                     new PageTarget("/items", Map.of(), HttpHeaders.empty()),
-                    PageQuery.of(Map.of(), OptionalInt.of(31), false),
+                    new PageQuery(Map.of(), OptionalInt.of(31), false, 1),
                     shape().withMaxPerPage(30),
                     LINK));
         }
@@ -398,7 +398,7 @@ class ListWalksTest {
                             client,
                             PaginationConfiguration.defaults(),
                             new PageTarget("/items", Map.of("page", List.of("3")), HttpHeaders.empty()),
-                            PageQuery.of(Map.of(), OptionalInt.empty(), true),
+                            new PageQuery(Map.of(), OptionalInt.empty(), true, 1),
                             shape(),
                             NextPages.linkThenHeader("X-Next", "page"))
                     .all();
@@ -725,7 +725,7 @@ class ListWalksTest {
         final HttpCall call = HttpCall.get("/items").withQuery(Map.of("state", "open"));
 
         final HttpCall result = ListWalks.withPageParameters(
-                call, PageQuery.of(Map.of(), OptionalInt.empty(), true), PaginationConfiguration.defaults());
+                call, new PageQuery(Map.of(), OptionalInt.empty(), true, 1), PaginationConfiguration.defaults());
 
         assertThat(result.query()).containsExactly(Map.entry("state", List.of("open")));
     }
@@ -733,7 +733,7 @@ class ListWalksTest {
     @Test
     void withPageParameters_shouldRefuse_whenThePageSizeIsAboveTheMaximum() {
         final HttpCall call = HttpCall.get("/items");
-        final PageQuery query = PageQuery.of(Map.of(), OptionalInt.of(101), false);
+        final PageQuery query = new PageQuery(Map.of(), OptionalInt.of(101), false, 1);
 
         final Throwable thrown =
                 catchThrowable(() -> ListWalks.withPageParameters(call, query, PaginationConfiguration.defaults()));

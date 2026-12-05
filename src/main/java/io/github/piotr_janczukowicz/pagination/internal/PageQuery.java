@@ -24,17 +24,4 @@ public record PageQuery(Map<String, String> parameters, OptionalInt perPage, boo
         requireNonNull(perPage, "perPage");
         requireAtLeast(firstPage, 1, "firstPage");
     }
-
-    /**
-     * A page request that starts at the first page.
-     *
-     * @param parameters the query parameters that name the page
-     * @param perPage the page size the request names, or empty if it names none
-     * @param isNone whether the request asks for no paging
-     * @return the page query
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    public static PageQuery of(final Map<String, String> parameters, final OptionalInt perPage, final boolean isNone) {
-        return new PageQuery(parameters, perPage, isNone, 1);
-    }
 }

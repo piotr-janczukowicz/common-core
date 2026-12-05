@@ -89,13 +89,6 @@ class PageValuesTest {
     }
 
     @Test
-    void of_shouldStartAtTheFirstPage_whenNoPageNumberIsGiven() {
-        final PageQuery query = PageQuery.of(Map.of(), OptionalInt.empty(), false);
-
-        assertThat(query.firstPage()).isEqualTo(1);
-    }
-
-    @Test
     void constructor_shouldRefuse_whenThePageQueryStartsBelowOne() {
         final Throwable thrown = catchThrowable(() -> new PageQuery(Map.of(), OptionalInt.empty(), false, 0));
 

@@ -65,7 +65,7 @@ final class WalkFixtures {
     }
 
     static PageQuery pageQuery(final int page) {
-        return PageQuery.of(Map.of("page", String.valueOf(page)), OptionalInt.empty(), false);
+        return new PageQuery(Map.of("page", String.valueOf(page)), OptionalInt.empty(), false, 1);
     }
 
     static ItemPage start(
