@@ -4,7 +4,6 @@ import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
 import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.connectionReset;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -104,15 +103,23 @@ public abstract class AbstractConcurrencyIntegrationTest<C extends AutoCloseable
     @Test
     protected final void send_shouldNotPaceReads_whenAnIntervalIsSet() throws Exception {
         stub(GET, "/items", json("{}"));
-        final C client = client(WireOptions.defaults().withMutationInterval(Duration.ofMillis(600)));
+        final Duration interval = Duration.ofSeconds(5);
+        final C client = client(WireOptions.defaults().withMutationInterval(interval));
 
         for (int index = 0; index < 4; index++) {
             caller(client).send(get("/items"));
         }
 
         final List<RecordedRequest> reads = requests();
-        assertThat(Duration.between(reads.get(0).receivedAt(), reads.get(3).receivedAt()))
-                .isLessThan(Duration.ofMillis(600));
+        assertSoftly(softly -> {
+            softly.assertThat(reads).hasSize(4);
+            for (int index = 1; index < reads.size(); index++) {
+                softly.assertThat(Duration.between(
+                                reads.get(index - 1).receivedAt(),
+                                reads.get(index).receivedAt()))
+                        .isLessThan(interval);
+            }
+        });
     }
 
     @Test
