@@ -113,15 +113,20 @@ public final class HttpUris {
     /**
      * {@code uri} with a trailing {@code /} on the path.
      *
-     * @param uri HTTP(S) base URI
+     * @param uri HTTP(S) base URI, without user info, query or fragment
      * @param name argument name for null / invalid failures
      * @return normalized URI
      * @throws NullPointerException if {@code uri} is null
-     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL
+     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL, or carries user info, a query or
+     *     a fragment; the message names the URI without them
      */
     public static URI withTrailingSlash(final URI uri, final String name) {
         requireNonNull(uri, name);
         final HttpUrl url = requireHttpUrl(uri, name);
+        if (uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+            throw new IllegalArgumentException(
+                    name + " must not carry user info, a query or a fragment: " + describeSafe(uri));
+        }
         final String path = url.encodedPath();
         if (path.endsWith("/")) {
             return url.uri();

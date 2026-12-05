@@ -13,7 +13,8 @@ import java.net.URI;
  * <p>Authentication, the transport (timeouts, proxy, TLS, retries), and the JSON codec are not part of the
  * configuration: the client is built over them.
  *
- * @param baseUri API origin, with a trailing slash on the path
+ * @param baseUri API origin, with a trailing slash on the path; an absolute HTTP(S) URI without user info, query or
+ *     fragment, otherwise the constructor throws {@link IllegalArgumentException}
  * @param defaultHeaders headers sent on every request, before the overlay headers of a call; an auth header of the same
  *     name wins
  */
