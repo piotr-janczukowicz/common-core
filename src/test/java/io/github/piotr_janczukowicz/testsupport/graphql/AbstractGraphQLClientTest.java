@@ -3,6 +3,7 @@ package io.github.piotr_janczukowicz.testsupport.graphql;
 import static io.github.piotr_janczukowicz.http.HttpHeaderNames.AUTHORIZATION;
 import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
+import static io.github.piotr_janczukowicz.http.HttpStatus.BAD_GATEWAY;
 import static io.github.piotr_janczukowicz.http.HttpStatus.OK;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,9 +32,9 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * What every GraphQL client does: it posts the document of a query, a page or a mutation to the endpoint of the vendor
- * client, maps the response, follows the pages of a connection lazily and fails on a response with errors. A subclass
- * gives the client and one query, one connection and one mutation, each with its request and the {@code data} of its
- * response.
+ * client, maps the response, follows the pages of a connection lazily, fails on a response with errors, retries a
+ * rate-limited request and does not retry a server failure. A subclass gives the client and one query, one connection
+ * (also with filter arguments) and one mutation, each with its request and the {@code data} of its response.
  *
  * <p>All subclasses in one JVM share {@link #HTTP} and run one after another.
  *
@@ -87,6 +88,32 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
      * @return the GraphQL client
      */
     protected abstract G ofCaller(C client, @Nullable PaginationConfiguration pagination);
+
+    /**
+     * Creates a vendor client that retries a rate-limited request at once instead of waiting.
+     *
+     * @param server the root of the server, without a path
+     * @param token the bearer token the client sends
+     * @return the client, which the test closes
+     */
+    protected abstract C clientWithoutRateLimitWaits(URI server, String token);
+
+    /**
+     * Returns the answer of the vendor to a request that exceeds a rate limit, with the headers that make the client
+     * retry the request without delay.
+     *
+     * @return the stub response
+     */
+    protected abstract StubHttpServer.StubResponse rateLimitedResponse();
+
+    /** Creates a GraphQL client of a {@code null} vendor client. */
+    protected abstract void ofNullClient();
+
+    /** Creates a GraphQL client of a {@code null} caller. */
+    protected abstract void ofNullCaller();
+
+    /** Creates a GraphQL client of a {@code null} caller and a pagination. */
+    protected abstract void ofNullCallerWithPagination();
 
     /**
      * Returns the path of the GraphQL endpoint.
@@ -189,6 +216,32 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
      * @param graphql the GraphQL client
      */
     protected abstract void paginateNullSelection(G graphql);
+
+    /**
+     * Reads the pages of the connection of {@link #page} with arguments that filter its items, sent with every page.
+     *
+     * @param graphql the GraphQL client
+     * @param paging the first page
+     * @return the {@link #itemField()} of every item
+     */
+    protected abstract Stream<String> paginateFiltered(G graphql, Paging paging);
+
+    /**
+     * Returns the request of a first page of {@link #paginateFiltered}.
+     *
+     * @param first how many items
+     * @return the whole JSON body
+     */
+    protected abstract String filteredFirstPageRequest(int first);
+
+    /**
+     * Returns the request of a page of {@link #paginateFiltered} after a cursor.
+     *
+     * @param first how many items
+     * @param after the cursor
+     * @return the whole JSON body
+     */
+    protected abstract String filteredNextPageRequest(int first, String after);
 
     /**
      * Returns the request of a first page.
@@ -381,6 +434,58 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
     }
 
     @Test
+    protected final void query_shouldCarryTheTypeAndTheExtensionsOfTheErrors_whenTheServerNamesThem() throws Exception {
+        stub("{\"errors\":[{\"type\":\"RATE_LIMITED\",\"message\":\"limit\","
+                + "\"extensions\":{\"cost\":3}},{\"message\":\"other\",\"extensions\":{\"code\":\"NOT_FOUND\"}}]}");
+
+        final Throwable thrown;
+        try (C client = client()) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        final List<GraphQLError> errors = errors(thrown);
+        assertSoftly(softly -> {
+            softly.assertThat(errors).extracting(GraphQLError::type).containsExactly("RATE_LIMITED", "NOT_FOUND");
+            softly.assertThat(errors.get(0).extensions()).containsEntry("cost", 3);
+            softly.assertThat(errors.get(1).extensions()).containsEntry("code", "NOT_FOUND");
+        });
+    }
+
+    @Test
+    protected final void query_shouldRetry_whenTheFirstAnswerIsRateLimited() throws Exception {
+        stubResponses(rateLimitedResponse(), jsonResponse(data(queryData())));
+
+        final Object result;
+        try (C client = clientWithoutRateLimitWaits(HTTP.baseUri(), TOKEN)) {
+            result = query(of(client));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).isEqualTo(queryResult());
+            HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void query_shouldNotRetry_whenTheServerFails() throws Exception {
+        stubResponses(status(BAD_GATEWAY), jsonResponse(data(queryData())));
+
+        final Throwable thrown;
+        try (C client = clientWithoutRateLimitWaits(HTTP.baseUri(), TOKEN)) {
+            final G graphql = of(client);
+
+            thrown = catchThrowable(() -> query(graphql));
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isNotNull();
+            HTTP.verifyRequested(POST, path(), 1);
+        });
+    }
+
+    @Test
     protected final void query_shouldReturnTheResult_whenTheErrorListIsEmpty() throws Exception {
         stub("{\"data\":" + queryData() + ",\"errors\":[]}");
 
@@ -418,6 +523,22 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
             HTTP.verifyBody(POST, path(), firstPageRequest(2));
             HTTP.verifyBody(POST, path(), nextPageRequest(2, "c2"));
             HTTP.verifyRequested(POST, path(), 2);
+        });
+    }
+
+    @Test
+    protected final void paginate_shouldCarryTheFilterToEveryPage_whenListArgumentsAreGiven() throws Exception {
+        stub(pageOf(true, "c2", "a"), pageOf(false, null, "b"));
+
+        final List<String> items;
+        try (C client = client()) {
+            items = paginateFiltered(of(client), Paging.first(1)).toList();
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a", "b");
+            HTTP.verifyBody(POST, path(), filteredFirstPageRequest(1));
+            HTTP.verifyBody(POST, path(), filteredNextPageRequest(1, "c2"));
         });
     }
 
@@ -525,6 +646,27 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
     }
 
     @Test
+    protected final void of_shouldRefuseNull_whenTheClientIsNull() {
+        final Throwable thrown = catchThrowable(this::ofNullClient);
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("client must not be null");
+    }
+
+    @Test
+    protected final void of_shouldRefuseNull_whenTheCallerIsNull() {
+        final Throwable thrown = catchThrowable(this::ofNullCaller);
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("caller must not be null");
+    }
+
+    @Test
+    protected final void of_shouldRefuseNull_whenTheCallerIsNullAndAPaginationIsGiven() {
+        final Throwable thrown = catchThrowable(this::ofNullCallerWithPagination);
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("caller must not be null");
+    }
+
+    @Test
     protected final void paginate_shouldRefuseNull_whenThePagingIsNull() throws Exception {
         final Throwable thrown;
         try (C client = client()) {
@@ -600,14 +742,17 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
     }
 
     private void stub(final String... bodies) {
-        HTTP.stub(
-                POST,
-                path(),
-                Arrays.stream(bodies)
-                        .map(body -> status(OK)
-                                .header(CONTENT_TYPE, "application/json")
-                                .body(body.getBytes(StandardCharsets.UTF_8)))
-                        .toArray(StubHttpServer.StubResponse[]::new));
+        stubResponses(Arrays.stream(bodies)
+                .map(AbstractGraphQLClientTest::jsonResponse)
+                .toArray(StubHttpServer.StubResponse[]::new));
+    }
+
+    private void stubResponses(final StubHttpServer.StubResponse... responses) {
+        HTTP.stub(POST, path(), responses);
+    }
+
+    private static StubHttpServer.StubResponse jsonResponse(final String body) {
+        return status(OK).header(CONTENT_TYPE, "application/json").body(body.getBytes(StandardCharsets.UTF_8));
     }
 
     private String pageOf(final boolean hasNext, final @Nullable String cursor, final @Nullable String... items) {
