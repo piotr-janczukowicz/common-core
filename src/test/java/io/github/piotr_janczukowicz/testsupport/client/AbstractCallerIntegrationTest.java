@@ -27,8 +27,10 @@ import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.http.client.HttpResult;
 import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.RecordedRequest;
+import io.github.piotr_janczukowicz.testsupport.LoopbackHttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -39,6 +41,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -732,5 +736,43 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         final Throwable thrown = catchThrowable(client::close);
 
         assertThat(thrown).isNull();
+    }
+
+    @Test
+    protected final void close_shouldFailTheRead_whenAStreamedBodyIsStillOpen() throws Exception {
+        final CountDownLatch release = new CountDownLatch(1);
+        try (LoopbackHttpServer server = LoopbackHttpServer.start("/", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            final OutputStream body = exchange.getResponseBody();
+            body.write(1);
+            body.flush();
+            try {
+                release.await(30, TimeUnit.SECONDS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        })) {
+            final C client = vendor().client(
+                            server.uri(""),
+                            WireOptions.defaults().withTimeouts(Duration.ofSeconds(5), Duration.ofSeconds(5)));
+
+            final Throwable thrown = catchThrowable(() -> caller(client).stream(get(ITEM), response -> {
+                response.body().read();
+                closeUnchecked(client);
+                return response.body().readAllBytes();
+            }));
+
+            release.countDown();
+            assertThat(thrown).isInstanceOf(IOException.class).isNotInstanceOf(SocketTimeoutException.class);
+        }
+    }
+
+    private static void closeUnchecked(final AutoCloseable closeable) {
+        try {
+            closeable.close();
+        } catch (final Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

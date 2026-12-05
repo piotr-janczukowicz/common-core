@@ -111,6 +111,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         return new Builder(transport, configuration);
     }
 
+    /**
+     * Closes the transport. Every later call fails with a
+     * {@link io.github.piotr_janczukowicz.http.NonRetryableIOException}, and a response body that {@code stream} handed
+     * out and nobody has closed is cancelled: reading it fails with an {@link IOException}. Closing twice does nothing.
+     */
     @Override
     public void close() {
         transport.close();
