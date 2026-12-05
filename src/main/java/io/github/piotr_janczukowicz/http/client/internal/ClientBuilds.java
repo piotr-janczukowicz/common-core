@@ -7,7 +7,6 @@ import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
 import io.github.piotr_janczukowicz.http.client.HttpClient;
 import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.client.HttpErrorMapper;
-import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;

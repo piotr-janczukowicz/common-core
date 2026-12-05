@@ -1,9 +1,10 @@
-package io.github.piotr_janczukowicz.http.client;
+package io.github.piotr_janczukowicz.http.client.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.github.piotr_janczukowicz.http.HttpMethod;
+import io.github.piotr_janczukowicz.http.client.HttpOriginViolationException;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
