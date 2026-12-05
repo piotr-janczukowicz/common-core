@@ -39,7 +39,7 @@ public record HttpRequest(
     private static final String ANONYMOUS = "anonymous";
 
     /**
-     * Request without a credential identity.
+     * Request without a credential identity that is not read-only.
      *
      * @param method HTTP method
      * @param url request target
@@ -53,27 +53,7 @@ public record HttpRequest(
             final ParsedUrl url,
             final @Nullable HttpHeaders headers,
             final @Nullable HttpBody body) {
-        this(method, url, headers, body, null);
-    }
-
-    /**
-     * Request with a credential identity that is not read-only.
-     *
-     * @param method HTTP method
-     * @param url request target
-     * @param headers request headers; {@code null} becomes empty
-     * @param body request body; {@code null} becomes absent
-     * @param credentialId identity of the principal, or {@code null} for none; a blank value is refused
-     * @throws NullPointerException if {@code method} or {@code url} is {@code null}
-     * @throws IllegalArgumentException if a GET or HEAD request has a body, or {@code credentialId} is blank
-     */
-    public HttpRequest(
-            final HttpMethod method,
-            final ParsedUrl url,
-            final @Nullable HttpHeaders headers,
-            final @Nullable HttpBody body,
-            final @Nullable String credentialId) {
-        this(method, url, headers, body, credentialId, false);
+        this(method, url, headers, body, null, false);
     }
 
     /**

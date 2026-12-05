@@ -72,7 +72,7 @@ public record WireOptions(
      *
      * @return a builder to adjust
      */
-    static RetryConfiguration.Builder fastRetry() {
+    public static RetryConfiguration.Builder fastRetry() {
         return RetryConfiguration.builder()
                 .minRateLimitWait(Duration.ZERO)
                 .rateLimitJitter(Duration.ZERO)
@@ -83,7 +83,20 @@ public record WireOptions(
                 .maxRateLimitAttempts(2);
     }
 
-    WireOptions withPagination(final PaginationConfiguration pagination) {
+    public WireOptions withToken(final String token) {
+        return new WireOptions(
+                token,
+                pagination,
+                maxResponseBytes,
+                connectTimeout,
+                responseTimeout,
+                maxConcurrentRequests,
+                maxSlotWait,
+                mutationInterval,
+                retry);
+    }
+
+    public WireOptions withPagination(final PaginationConfiguration pagination) {
         return new WireOptions(
                 token,
                 pagination,
@@ -148,7 +161,7 @@ public record WireOptions(
                 retry);
     }
 
-    WireOptions withMutationInterval(final Duration mutationInterval) {
+    public WireOptions withMutationInterval(final Duration mutationInterval) {
         return new WireOptions(
                 token,
                 pagination,
@@ -161,7 +174,7 @@ public record WireOptions(
                 retry);
     }
 
-    WireOptions withRetry(final RetryConfiguration retry) {
+    public WireOptions withRetry(final RetryConfiguration retry) {
         return new WireOptions(
                 token,
                 pagination,

@@ -595,7 +595,12 @@ class RedirectExecutorTest {
 
     private static HttpRequest withCredentialId(final String uri) {
         return new HttpRequest(
-                HttpMethod.GET, ParsedUrl.of(URI.create(uri)), headers(), HttpBody.absent(), "app:1/installation:42");
+                HttpMethod.GET,
+                ParsedUrl.of(URI.create(uri)),
+                headers(),
+                HttpBody.absent(),
+                "app:1/installation:42",
+                false);
     }
 
     private static HttpRequest get(final String uri) {

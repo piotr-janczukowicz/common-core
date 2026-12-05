@@ -69,7 +69,8 @@ import org.slf4j.LoggerFactory;
  * the pause is not an attempt, but it uses the rate-limit budget like waiting out a rate-limited response: a call waits
  * at most {@code maxRateLimitAttempts - 1} times in total for rate limits. If the pause would exceed
  * {@code maxRateLimitWait} or the total deadline, or rate-limit retries are off, or that budget is used up, the call
- * returns the stored rejection without sending anything: same status and the first 8 KiB of the body, no {@code Date},
+ * returns the stored rejection without sending anything: the status and the first 8 KiB of the body of a rejected
+ * response, or a 429 with no body when the limit was reported in a successful response, no {@code Date},
  * {@code Retry-After} set to the time left in whole seconds, and the header
  * {@value io.github.piotr_janczukowicz.http.HttpHeaderNames#X_CLIENT_RATE_LIMIT_GATE} with the value
  * {@value RateLimitGateHeaders#BLOCKED}. This check happens before the delegate, so a pause holds no slot of a
@@ -516,7 +517,13 @@ public final class RetryingHttpTransport implements HttpTransport {
             final RetryAttempts attempts,
             final @Nullable Instant deadline)
             throws IOException {
-        final Instant until = gate == null ? null : gate.block(request, verdict.bucket(), verdict.required(), response);
+        final Instant until = gate == null
+                ? null
+                : gate.block(
+                        request,
+                        verdict.bucket(),
+                        verdict.required(),
+                        response.isSuccessful() ? ExhaustedRejection.of(response) : response);
         return switch (verdict.outcome()) {
             case NOT_RETRIED -> true;
             case ATTEMPTS_EXHAUSTED ->

@@ -101,6 +101,8 @@ public final class OperationSender {
         final HttpCall call = MultipartRequest.hasUploads(document)
                 ? caller.multipart(endpoint.get(), MultipartRequest.toForm(document, this::toJson))
                 : caller.json(endpoint.get(), document.requestBody());
-        return planned.isQuery() ? call.asReadOnly() : call;
+        return planned.isQuery()
+                ? new HttpCall(call.method(), call.target(), call.query(), call.headers(), call.body(), true)
+                : call;
     }
 }

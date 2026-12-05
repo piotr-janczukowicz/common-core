@@ -108,7 +108,7 @@ class HttpRequestTest {
     @Test
     void constructor_shouldKeepCredentialId_whenGiven() {
         final HttpRequest request = new HttpRequest(
-                HttpMethod.GET, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "app:1/installation:42");
+                HttpMethod.GET, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "app:1/installation:42", false);
 
         assertThat(request.credentialId()).isEqualTo("app:1/installation:42");
     }
@@ -118,7 +118,7 @@ class HttpRequestTest {
         final ParsedUrl url = ParsedUrl.of(API_URI);
         final HttpHeaders headers = HttpHeaders.empty();
 
-        final Throwable thrown = catchThrowable(() -> new HttpRequest(HttpMethod.GET, url, headers, null, " "));
+        final Throwable thrown = catchThrowable(() -> new HttpRequest(HttpMethod.GET, url, headers, null, " ", false));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("credentialId");
     }
@@ -181,7 +181,8 @@ class HttpRequestTest {
                 ParsedUrl.of(API_URI),
                 HttpHeaders.of(AUTHORIZATION, "Bearer abc"),
                 null,
-                "app:1/installation:2");
+                "app:1/installation:2",
+                false);
 
         final String key = request.credentialKey();
 
@@ -221,7 +222,7 @@ class HttpRequestTest {
     void constructor_shouldNotBeReadOnly_whenNoFlagIsGiven() {
         final HttpRequest request = new HttpRequest(HttpMethod.POST, API_URI, HttpHeaders.empty(), null);
         final HttpRequest withCredential =
-                new HttpRequest(HttpMethod.POST, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "id");
+                new HttpRequest(HttpMethod.POST, ParsedUrl.of(API_URI), HttpHeaders.empty(), null, "id", false);
 
         assertSoftly(softly -> {
             softly.assertThat(request.readOnly()).isFalse();

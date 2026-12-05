@@ -59,8 +59,9 @@ public abstract class AbstractGraphQLClient<Q, M> {
     }
 
     /**
-     * Runs a query. A query changes nothing, so the client sends it again after a read failure or a 502, 503 or 504
-     * under its retry settings for GET requests, and does not pace it as a mutation.
+     * Runs a query. A query changes nothing, so the client sends it again after a read failure or a retried server
+     * status (502, 503 and 504 by default), under its retry settings for GET requests, and does not pace it as a
+     * mutation.
      *
      * @param selection reads the fields it needs from the selector and builds the result
      * @param <R> the result type
@@ -94,8 +95,8 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * Reads every page of one connection as a lazy stream of items, with the page size of the pagination settings of
      * the client.
      *
-     * <p>Every page is a query, so a page that fails to read or answers 502, 503 or 504 is sent again like in
-     * {@link #query(Function)}; the stream goes on when the second try succeeds.
+     * <p>Every page is a query, so a page that fails to read or answers with a retried server status is sent again like
+     * in {@link #query(Function)}; the stream goes on when a later try succeeds.
      *
      * <p>The selection must return the page itself; pass the given {@code paging} to the connection. The runtime sets
      * the cursor for every page. A page is fetched only when the stream needs its first item, so {@code limit(n)} stops

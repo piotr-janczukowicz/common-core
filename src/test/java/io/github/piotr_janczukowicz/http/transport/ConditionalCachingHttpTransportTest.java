@@ -813,7 +813,8 @@ class ConditionalCachingHttpTransportTest {
     }
 
     private static HttpRequest get(final String url, final HttpHeaders headers, final String credentialId) {
-        return new HttpRequest(HttpMethod.GET, ParsedUrl.of(URI.create(url)), headers, HttpBody.absent(), credentialId);
+        return new HttpRequest(
+                HttpMethod.GET, ParsedUrl.of(URI.create(url)), headers, HttpBody.absent(), credentialId, false);
     }
 
     private static void fetch(final ConditionalCachingHttpTransport transport, final String... urls) throws Exception {

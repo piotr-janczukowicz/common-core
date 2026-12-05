@@ -548,7 +548,8 @@ class HttpClientTest {
         when(transport.execute(any())).thenReturn(new HttpResponse(HttpStatus.OK.code(), HttpHeaders.empty(), null));
 
         try (final HttpClient client = client()) {
-            client.execute(HttpCall.post("/graphql").asReadOnly());
+            final HttpCall post = HttpCall.post("/graphql");
+            client.execute(new HttpCall(post.method(), post.target(), post.query(), post.headers(), post.body(), true));
             client.execute(HttpCall.post("/graphql"));
         }
 

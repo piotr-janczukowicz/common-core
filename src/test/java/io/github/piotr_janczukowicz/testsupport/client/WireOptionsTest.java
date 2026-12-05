@@ -42,6 +42,21 @@ class WireOptionsTest {
     }
 
     @Test
+    void withToken_shouldChangeOnlyTheToken_whenCalled() {
+        final WireOptions base = WireOptions.defaults();
+
+        final WireOptions changed = base.withToken("other-token");
+
+        assertSoftly(softly -> {
+            softly.assertThat(changed.token()).isEqualTo("other-token");
+            softly.assertThat(changed)
+                    .usingRecursiveComparison()
+                    .ignoringFields("token")
+                    .isEqualTo(base);
+        });
+    }
+
+    @Test
     void withPagination_shouldChangeOnlyThePagination_whenCalled() {
         final WireOptions base = WireOptions.defaults();
         final PaginationConfiguration pagination =

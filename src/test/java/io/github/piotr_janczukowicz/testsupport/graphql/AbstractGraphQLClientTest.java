@@ -28,10 +28,12 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -57,31 +59,32 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
 
     private static final String TOKEN = "test-token";
     private static final Duration MUTATION_INTERVAL = Duration.ofSeconds(2);
+    private static final Duration UNREACHABLE_INTERVAL = Duration.ofMinutes(10);
+    private static final long HANG_TIMEOUT_SECONDS = 60;
     private static final String ERROR = "{\"message\":\"not found\",\"path\":[\"items\",0]}";
     private static final GraphQLError ERROR_VALUE =
             new GraphQLError("not found", List.of("items", "0"), null, Map.of());
 
     /**
-     * Creates a vendor client.
+     * Creates a vendor client from the settings of a wire test. The client must honour every setting, the retry
+     * settings and the mutation interval included, which the retry and pacing tests rely on.
+     *
+     * @param server the root of the server, without a path
+     * @param options the settings of the client
+     * @return the client, which the test closes
+     */
+    protected abstract C client(URI server, WireOptions options);
+
+    /**
+     * Creates a vendor client with the default wire settings except for a token and a pagination.
      *
      * @param server the root of the server, without a path
      * @param token the bearer token the client sends
      * @param pagination the pagination of the client
      * @return the client, which the test closes
      */
-    protected abstract C client(URI server, String token, PaginationConfiguration pagination);
-
-    /**
-     * Creates a vendor client from the settings of a wire test. The default honours only the token and the pagination;
-     * a subclass overrides it to map the retry settings and the mutation interval as well, which the retry and pacing
-     * tests rely on.
-     *
-     * @param server the root of the server, without a path
-     * @param options the settings of the client
-     * @return the client, which the test closes
-     */
-    protected C client(final URI server, final WireOptions options) {
-        return client(server, options.token(), options.pagination());
+    protected final C client(final URI server, final String token, final PaginationConfiguration pagination) {
+        return client(server, WireOptions.defaults().withToken(token).withPagination(pagination));
     }
 
     /**
@@ -522,29 +525,24 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
     }
 
     @Test
+    @Timeout(value = HANG_TIMEOUT_SECONDS, unit = TimeUnit.SECONDS)
     protected final void query_shouldNotBePaced_whenTheClientPacesMutations() throws Exception {
         stub(data(queryData()));
 
-        try (C client = client(HTTP.baseUri(), pacing())) {
+        try (C client = client(HTTP.baseUri(), pacing(UNREACHABLE_INTERVAL))) {
             final G graphql = of(client);
             query(graphql);
             query(graphql);
         }
 
-        final List<StubHttpServer.RecordedRequest> requests = HTTP.requests();
-        assertSoftly(softly -> {
-            softly.assertThat(requests).hasSize(2);
-            softly.assertThat(Duration.between(
-                            requests.get(0).receivedAt(), requests.get(1).receivedAt()))
-                    .isLessThan(MUTATION_INTERVAL.dividedBy(2));
-        });
+        assertThat(HTTP.requests()).hasSize(2);
     }
 
     @Test
     protected final void mutate_shouldBePaced_whenTheClientPacesMutations() throws Exception {
         stub(data(mutationData()));
 
-        try (C client = client(HTTP.baseUri(), pacing())) {
+        try (C client = client(HTTP.baseUri(), pacing(MUTATION_INTERVAL))) {
             final G graphql = of(client);
             mutate(graphql);
             mutate(graphql);
@@ -846,18 +844,8 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G exten
         return "{\"data\":" + data + "}";
     }
 
-    private static WireOptions pacing() {
-        final WireOptions defaults = WireOptions.defaults();
-        return new WireOptions(
-                defaults.token(),
-                defaults.pagination(),
-                defaults.maxResponseBytes(),
-                defaults.connectTimeout(),
-                defaults.responseTimeout(),
-                defaults.maxConcurrentRequests(),
-                defaults.maxSlotWait(),
-                MUTATION_INTERVAL,
-                defaults.retry());
+    private static WireOptions pacing(final Duration interval) {
+        return WireOptions.defaults().withMutationInterval(interval);
     }
 
     private static PaginationConfiguration perPage(final int perPage) {

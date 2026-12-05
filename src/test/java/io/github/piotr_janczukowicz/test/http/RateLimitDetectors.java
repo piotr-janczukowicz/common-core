@@ -18,6 +18,7 @@ public final class RateLimitDetectors {
     public static final String RESET_HEADER = "X-Test-Reset";
     public static final String BUCKET_HEADER = "X-Test-Bucket";
     public static final String SPENT_HEADER = "X-Test-Spent";
+    public static final String LIMITED_HEADER = "X-Test-Limited";
 
     private RateLimitDetectors() {
         throw new UnsupportedOperationException("Utility class");
@@ -84,6 +85,16 @@ public final class RateLimitDetectors {
             public String bucketOf(final HttpRequest request) {
                 return rejections.bucketOf(request);
             }
+        };
+    }
+
+    public static RateLimitDetector limitedSuccess() {
+        return (response, clock) -> {
+            if (response.statusCode() != HttpStatus.OK.code()) {
+                return Optional.empty();
+            }
+            return response.header(LIMITED_HEADER)
+                    .map(seconds -> new RateLimitSignal(Duration.ofSeconds(Long.parseLong(seconds)), null));
         };
     }
 

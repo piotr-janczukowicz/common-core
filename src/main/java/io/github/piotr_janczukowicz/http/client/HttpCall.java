@@ -250,15 +250,6 @@ public record HttpCall(
     }
 
     /**
-     * This call marked as read-only. See {@link #readOnly()}.
-     *
-     * @return new call
-     */
-    public HttpCall asReadOnly() {
-        return new HttpCall(method, target, query, headers, body, true);
-    }
-
-    /**
      * Summary for logs: method, target without query or user info, the names (not the values) of the query parameters,
      * and the body size. Query values are left out because they often hold tokens, and the headers print as
      * {@link HttpHeaders#toString()} does, with credentials hidden.

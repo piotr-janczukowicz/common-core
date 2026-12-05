@@ -36,11 +36,6 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     private static final String PATH = "/api/v1/graphql";
 
     @Override
-    protected PlainClient client(final URI server, final String token, final PaginationConfiguration pagination) {
-        return PlainWireVendor.INSTANCE.client(server, options(token, pagination));
-    }
-
-    @Override
     protected PlainClient client(final URI server, final WireOptions options) {
         return PlainWireVendor.INSTANCE.client(server, options);
     }
@@ -226,20 +221,6 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
                 Argument.of("first", "Int!", paging.count()),
                 Argument.of("after", "String", paging.cursor()),
                 Argument.of("labels", "[String!]", List.of("bug")));
-    }
-
-    private static WireOptions options(final String token, final PaginationConfiguration pagination) {
-        final WireOptions defaults = WireOptions.defaults();
-        return new WireOptions(
-                token,
-                pagination,
-                defaults.maxResponseBytes(),
-                defaults.connectTimeout(),
-                defaults.responseTimeout(),
-                defaults.maxConcurrentRequests(),
-                defaults.maxSlotWait(),
-                defaults.mutationInterval(),
-                defaults.retry());
     }
 
     private static StubHttpServer.StubResponse jsonOk(final String json) {
