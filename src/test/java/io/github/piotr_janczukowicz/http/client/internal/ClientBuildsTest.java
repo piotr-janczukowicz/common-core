@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import nl.altindag.log.LogCaptor;
 import org.junit.jupiter.api.Test;
 
@@ -93,14 +92,14 @@ class ClientBuildsTest {
     }
 
     @Test
-    void build_shouldReturnTheClientAndLogTheBuild_whenTheSupplierSucceeds() {
+    void build_shouldReturnTheClientAndLogTheBuild_whenTheBuildSucceeds() {
         final ScriptedTransport scripted = ScriptedTransport.replying();
 
         final String client;
         final List<String> logs;
         try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
             captor.setLogLevelToDebug();
-            client = ClientBuilds.build(scripted.transport(), "Sample", BASE, () -> "client");
+            client = ClientBuilds.build(scripted.transport(), "Sample", BASE, false, "agent", null, agent -> "client");
             logs = captor.getDebugLogs();
         }
 
@@ -115,9 +114,9 @@ class ClientBuildsTest {
     }
 
     @Test
-    void build_shouldCloseTheTransportLogAndRethrow_whenTheSupplierRefuses() {
+    void build_shouldCloseTheTransportLogAndRethrow_whenTheBuildRefuses() {
         final ScriptedTransport scripted = ScriptedTransport.replying();
-        final Supplier<String> refusing = () -> {
+        final Function<String, String> refusing = agent -> {
             throw new IllegalStateException("refused");
         };
 
@@ -125,7 +124,8 @@ class ClientBuildsTest {
         final List<String> logs;
         try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
             captor.setLogLevelToDebug();
-            thrown = catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", BASE, refusing));
+            thrown = catchThrowable(
+                    () -> ClientBuilds.build(scripted.transport(), "Sample", BASE, false, "agent", null, refusing));
             logs = captor.getDebugLogs();
         }
 
@@ -145,9 +145,10 @@ class ClientBuildsTest {
         final RuntimeException buildFailure = new IllegalArgumentException("refused");
         final HttpTransport transport = HttpTransportMocks.failingToClose(closeFailure);
 
-        final Throwable thrown = catchThrowable(() -> ClientBuilds.build(transport, "Sample", BASE, () -> {
-            throw buildFailure;
-        }));
+        final Throwable thrown =
+                catchThrowable(() -> ClientBuilds.build(transport, "Sample", BASE, false, "agent", null, agent -> {
+                    throw buildFailure;
+                }));
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isSameAs(buildFailure);
@@ -292,26 +293,6 @@ class ClientBuildsTest {
             softly.assertThat(vendor).isInstanceOf(NullPointerException.class).hasMessageContaining("vendor");
             softly.assertThat(baseUri).isInstanceOf(NullPointerException.class).hasMessageContaining("baseUri");
             softly.assertThat(build).isInstanceOf(NullPointerException.class).hasMessageContaining("build");
-        });
-    }
-
-    @Test
-    void build_shouldThrowNullPointerException_whenAnArgumentIsNull() {
-        final ScriptedTransport scripted = ScriptedTransport.replying();
-
-        final Throwable transport = catchThrowable(() -> ClientBuilds.build(null, "Sample", BASE, () -> "c"));
-        final Throwable vendor = catchThrowable(() -> ClientBuilds.build(scripted.transport(), null, BASE, () -> "c"));
-        final Throwable baseUri =
-                catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", null, () -> "c"));
-        final Throwable supplier = catchThrowable(() -> ClientBuilds.build(scripted.transport(), "Sample", BASE, null));
-
-        assertSoftly(softly -> {
-            softly.assertThat(transport)
-                    .isInstanceOf(NullPointerException.class)
-                    .hasMessageContaining("transport");
-            softly.assertThat(vendor).isInstanceOf(NullPointerException.class).hasMessageContaining("vendor");
-            softly.assertThat(baseUri).isInstanceOf(NullPointerException.class).hasMessageContaining("baseUri");
-            softly.assertThat(supplier).isInstanceOf(NullPointerException.class).hasMessageContaining("build");
         });
     }
 }

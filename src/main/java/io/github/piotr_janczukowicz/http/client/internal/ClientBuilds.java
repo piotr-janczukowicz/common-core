@@ -67,31 +67,9 @@ public final class ClientBuilds {
     }
 
     /**
-     * Builds a client and logs the build at debug level. If building fails, the failure is logged, {@code transport} is
-     * closed and the failure is rethrown, so a failed build leaves nothing open for the caller to release.
-     *
-     * @param transport the transport the client owns
-     * @param vendor name of the service, for the log
-     * @param baseUri the API base URI, for the log
-     * @param build builds the client
-     * @param <C> the client type
-     * @return the client
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    public static <C> C build(
-            final HttpTransport transport, final String vendor, final URI baseUri, final Supplier<C> build) {
-        requireNonNull(transport, "transport");
-        requireNonNull(vendor, "vendor");
-        requireNonNull(baseUri, "baseUri");
-        requireNonNull(build, "build");
-        return run(transport, vendor, baseUri, null, build);
-    }
-
-    /**
-     * Builds a client after the checks that every service client makes, and logs the build at debug level. The checks
-     * and the build run in the same way as in {@link #build(HttpTransport, String, URI, Supplier)}: a failure of any of
-     * them is logged, {@code transport} is closed with a close failure suppressed under it, and the failure is
-     * rethrown.
+     * Builds a client after the checks that every service client makes, and logs the build at debug level. If a check
+     * or the build fails, the failure is logged, {@code transport} is closed with a close failure suppressed under it,
+     * and the failure is rethrown, so a failed build leaves nothing open for the caller to release.
      *
      * @param transport the transport the client owns
      * @param vendor name of the service, for the log and the refusal of plain {@code http}

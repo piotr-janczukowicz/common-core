@@ -66,7 +66,7 @@ public abstract class HttpGenericApi<R extends HttpGenericRequest> extends HttpR
      * @throws IOException if the transport fails
      * @throws NullPointerException if an argument is {@code null}
      */
-    public final Optional<String> fetchText(final R request, final String mediaType) throws IOException {
+    public final Optional<String> findText(final R request, final String mediaType) throws IOException {
         requireNonNull(mediaType, "mediaType");
         return findText(toCall(request).withHeader(ACCEPT, mediaType));
     }

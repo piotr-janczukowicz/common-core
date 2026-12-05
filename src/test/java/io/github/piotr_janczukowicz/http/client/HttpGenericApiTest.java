@@ -99,14 +99,14 @@ class HttpGenericApiTest {
     }
 
     @Test
-    void fetchText_shouldReturnTheBodyAsText_whenTheAnswerIsSuccessful() throws IOException {
+    void findText_shouldReturnTheBodyAsText_whenTheAnswerIsSuccessful() throws IOException {
         final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.ok("plain text"));
         final SampleRequest request = SampleRequest.of(HttpMethod.GET, "/readme", List.of());
 
         final Optional<String> text;
         final HttpRequest sent;
         try (HttpClient client = client(scripted)) {
-            text = new SampleApi(caller(client)).fetchText(request, "text/plain");
+            text = new SampleApi(caller(client)).findText(request, "text/plain");
             sent = scripted.request(0);
         }
 
@@ -117,39 +117,39 @@ class HttpGenericApiTest {
     }
 
     @Test
-    void fetchText_shouldReturnEmptyText_whenTheAnswerHasNoBody() throws IOException {
+    void findText_shouldReturnEmptyText_whenTheAnswerHasNoBody() throws IOException {
         final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.response(200, null));
         final SampleRequest request = SampleRequest.of(HttpMethod.GET, "/readme", List.of());
 
         final Optional<String> text;
         try (HttpClient client = client(scripted)) {
-            text = new SampleApi(caller(client)).fetchText(request, "text/plain");
+            text = new SampleApi(caller(client)).findText(request, "text/plain");
         }
 
         assertThat(text).hasValue("");
     }
 
     @Test
-    void fetchText_shouldReturnEmpty_whenTheAnswerIsNotFound() throws IOException {
+    void findText_shouldReturnEmpty_whenTheAnswerIsNotFound() throws IOException {
         final ScriptedTransport scripted = ScriptedTransport.replying(HttpResponses.response(404, "gone"));
         final SampleRequest request = SampleRequest.of(HttpMethod.GET, "/readme", List.of());
 
         final Optional<String> text;
         try (HttpClient client = client(scripted)) {
-            text = new SampleApi(caller(client)).fetchText(request, "text/plain");
+            text = new SampleApi(caller(client)).findText(request, "text/plain");
         }
 
         assertThat(text).isEmpty();
     }
 
     @Test
-    void fetchText_shouldThrowNullPointerException_whenTheMediaTypeIsNull() {
+    void findText_shouldThrowNullPointerException_whenTheMediaTypeIsNull() {
         final SampleRequest request = SampleRequest.of(HttpMethod.GET, "/readme", List.of());
 
         final Throwable thrown;
         try (HttpClient client = client(ScriptedTransport.replying())) {
             final SampleApi api = new SampleApi(caller(client));
-            thrown = catchThrowable(() -> api.fetchText(request, null));
+            thrown = catchThrowable(() -> api.findText(request, null));
         }
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("mediaType");
