@@ -163,7 +163,7 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         assertSoftly(softly -> {
             softly.assertThat(first).isEqualTo(second);
             softly.assertThat(second.get("name").asText()).isEqualTo("first");
-            softly.assertThat(requests().get(1).header(IF_NONE_MATCH)).isPresent();
+            softly.assertThat(requests().get(1).header(IF_NONE_MATCH)).contains(ETAG_VALUE);
         });
     }
 
@@ -226,7 +226,8 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         final Throwable thrown = catchThrowable(() -> caller(client).exists(get(ITEM)));
 
         assertSoftly(softly -> {
-            softly.assertThat(thrown).isNotNull();
+            softly.assertThat(thrown).isInstanceOf(HttpException.class);
+            softly.assertThat(((HttpException) thrown).statusCode()).isEqualTo(302);
             softly.assertThat(requestCount(GET, "/elsewhere")).isZero();
         });
     }
@@ -253,7 +254,7 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
 
-        assertThat(thrown).isInstanceOf(HttpException.class);
+        assertThat(thrown).isInstanceOf(HttpException.class).isNotInstanceOf(HttpEmptyResponseException.class);
         assertThat(((HttpException) thrown).statusCode()).isEqualTo(304);
     }
 
@@ -336,7 +337,7 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         final Throwable thrown = catchThrowable(() -> caller(client).location(HttpCall.post("/items")));
 
-        assertThat(thrown).isNotNull();
+        assertThat(thrown).isInstanceOf(HttpException.class).hasMessageContaining("Location");
     }
 
     @Test
@@ -350,7 +351,7 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
             return sink.size();
         }));
 
-        assertThat(thrown).isInstanceOf(IOException.class);
+        assertThat(thrown).isInstanceOf(IOException.class).isNotInstanceOf(SocketTimeoutException.class);
         assertThat(requestCount(GET, ITEM)).isEqualTo(1);
     }
 
@@ -358,7 +359,8 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
     protected final void stream_shouldReleaseTheRequestSlot_whenTheChunkedBodyIsTruncated() throws Exception {
         stub(GET, "/broken", malformedChunk());
         stub(GET, ITEM, json(ITEM_JSON));
-        final C client = client(WireOptions.defaults().withMaxConcurrentRequests(1));
+        final C client =
+                client(WireOptions.defaults().withMaxConcurrentRequests(1).withMaxSlotWait(Duration.ofSeconds(2)));
         catchThrowable(() -> caller(client).stream(
                 get("/broken"), response -> response.body().readAllBytes()));
 
@@ -385,7 +387,11 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         final Throwable thrown = catchThrowable(() -> caller(client).stream(get(ITEM), response -> "unused"));
 
-        assertThat(thrown).isInstanceOf(vendor().notFoundException());
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(vendor().notFoundException());
+            softly.assertThat(((HttpException) thrown).statusCode()).isEqualTo(404);
+            softly.assertThat(thrown.getMessage()).contains("gone");
+        });
     }
 
     @Test
@@ -426,7 +432,25 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         final Throwable thrown = catchThrowable(() -> caller(client).download(get("/file"), target));
 
-        assertThat(thrown).isInstanceOf(vendor().notFoundException());
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(vendor().notFoundException());
+            softly.assertThat(((HttpException) thrown).statusCode()).isEqualTo(404);
+        });
+        try (Stream<Path> files = Files.list(directory)) {
+            assertThat(files).isEmpty();
+        }
+    }
+
+    @Test
+    protected final void download_shouldLeaveNoFile_whenTheBodyIsTruncated(@TempDir final Path directory)
+            throws Exception {
+        stub(GET, "/file", malformedChunk());
+        final C client = client();
+        final Path target = directory.resolve("file.bin");
+
+        final Throwable thrown = catchThrowable(() -> caller(client).download(get("/file"), target));
+
+        assertThat(thrown).isInstanceOf(IOException.class);
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files).isEmpty();
         }
@@ -442,10 +466,10 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         final Throwable thrown = catchThrowable(
                 () -> caller(client).download(get("/file").withHeader(IF_NONE_MATCH, ETAG_VALUE), target));
 
-        assertSoftly(softly -> {
-            softly.assertThat(thrown).isInstanceOf(HttpException.class);
-            softly.assertThat(target).doesNotExist();
-        });
+        assertThat(thrown).isInstanceOf(HttpException.class);
+        try (Stream<Path> files = Files.list(directory)) {
+            assertThat(files).isEmpty();
+        }
     }
 
     @Test
@@ -555,6 +579,19 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
     }
 
     @Test
+    protected final void send_shouldEncodeThePath_whenTheSegmentsAreRawAndNotAscii() throws Exception {
+        stub(GET, "/items/caf%C3%A9%20x", status(200));
+        final C client = client();
+
+        final int statusCode = caller(client).send(get("/items/café x")).statusCode();
+
+        assertSoftly(softly -> {
+            softly.assertThat(statusCode).isEqualTo(200);
+            softly.assertThat(requests().get(0).path()).isEqualTo(onServer("/items/caf%C3%A9%20x"));
+        });
+    }
+
+    @Test
     protected final void send_shouldEncodeTheQueryValues_whenTheyHoldReservedCharacters() throws Exception {
         stub(GET, "/search", Map.of("q", "a b+c&d=e/f"), status(200));
         final C client = client();
@@ -563,7 +600,10 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
                 .send(get("/search").withQuery(Map.of("q", "a b+c&d=e/f")))
                 .statusCode();
 
-        assertThat(statusCode).isEqualTo(200);
+        assertSoftly(softly -> {
+            softly.assertThat(statusCode).isEqualTo(200);
+            softly.assertThat(requests().get(0).rawQuery()).isEqualTo("q=a%20b%2Bc%26d%3De%2Ff");
+        });
     }
 
     @Test
@@ -600,6 +640,7 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
                 .message()
+                .startsWith("request URI is not under the API base URI")
                 .contains("https://elsewhere.example.test/x")
                 .doesNotContain("secret", "pw", "frag");
     }
@@ -650,7 +691,23 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
 
         final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
 
-        assertThat(thrown).isInstanceOf(IOException.class);
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(SocketTimeoutException.class);
+            softly.assertThat(requestCount(GET, ITEM)).isEqualTo(1);
+        });
+    }
+
+    @Test
+    protected final void send_shouldNotRetry_whenAPostTimesOut() {
+        stub(POST, "/items", status(201).delay(Duration.ofSeconds(2)));
+        final C client = client(WireOptions.defaults().withTimeouts(Duration.ofMillis(200), Duration.ofMillis(200)));
+
+        final Throwable thrown = catchThrowable(() -> caller(client).send(HttpCall.post("/items")));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(SocketTimeoutException.class);
+            softly.assertThat(requestCount(POST, "/items")).isEqualTo(1);
+        });
     }
 
     @Test
