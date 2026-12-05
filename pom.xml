@@ -77,6 +77,7 @@
                 <exclude>io/github/piotr_janczukowicz/test/http/*Test.class</exclude>
                 <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackHttpServerTest*.class</exclude>
                 <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackPortsTest*.class</exclude>
+                <exclude>io/github/piotr_janczukowicz/testsupport/webhook/WebhookHandlerFailureTest*.class</exclude>
               </excludes>
               <archive>
                 <manifestEntries>

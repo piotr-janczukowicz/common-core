@@ -6,8 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -189,6 +187,18 @@ public abstract class AbstractWebhookServerExampleTest {
     }
 
     /**
+     * Posts a signed push to a second example whose handler throws, for a test that pins the answer to a failing
+     * handler.
+     *
+     * @return the status of the answer
+     * @throws IOException if the example answers with no status
+     */
+    protected final int postPushWhileTheHandlerFails() throws IOException {
+        final byte[] body = pushBody();
+        return WebhookHandlerFailure.statusWhenTheHandlerFails(this::start, path(), headers(pushEvent(), body), body);
+    }
+
+    /**
      * Posts a body to the example.
      *
      * @param headers the request headers
@@ -202,20 +212,6 @@ public abstract class AbstractWebhookServerExampleTest {
 
     private int send(final String method, final Map<String, String> headers, final byte @Nullable [] body)
             throws IOException {
-        final HttpURLConnection connection = (HttpURLConnection)
-                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path())
-                        .toURL()
-                        .openConnection();
-        try {
-            connection.setRequestMethod(method);
-            headers.forEach(connection::setRequestProperty);
-            if (body != null) {
-                connection.setDoOutput(true);
-                connection.getOutputStream().write(body);
-            }
-            return connection.getResponseCode();
-        } finally {
-            connection.disconnect();
-        }
+        return WebhookRequests.send(server, method, path(), headers, body);
     }
 }
