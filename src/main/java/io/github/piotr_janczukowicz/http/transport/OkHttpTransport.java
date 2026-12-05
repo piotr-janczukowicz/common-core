@@ -38,9 +38,10 @@ import okhttp3.ResponseBody;
  * never follows redirects. {@link #stream(HttpRequest)} hands out a successful body unbuffered instead. The body is
  * buffered up to {@link HttpTransportConfiguration#maxResponseBytes()}, counted after gzip inflation; more fails with
  * {@link io.github.piotr_janczukowicz.http.ResponseTooLargeException}, immediately and without reading when the
- * response announces a larger {@code Content-Length} (except for HEAD, 1xx, 204, 205 and 304, which carry no body).
- * Request headers and GET/HEAD bodies are validated by {@link HttpHeaders} and {@link HttpRequest}, so invalid input
- * fails before any I/O.
+ * response announces a larger {@code Content-Length} (except for HEAD, 1xx, 204, 205 and 304, which carry no body). The
+ * body of a 4xx or 5xx response is the exception: it is cut at the limit and returned, never refused, so the status
+ * reaches the caller whatever the size of the error page. Request headers and GET/HEAD bodies are validated by
+ * {@link HttpHeaders} and {@link HttpRequest}, so invalid input fails before any I/O.
  *
  * <p>Gzip is negotiated transparently: when the caller does not set {@code Accept-Encoding}, OkHttp sends {@code gzip}
  * and inflates a gzip body, dropping {@code Content-Encoding} and {@code Content-Length}. An explicit
@@ -117,7 +118,8 @@ final class OkHttpTransport implements HttpTransport {
     /**
      * Sends {@code request} and returns the response with its body unread. A 2xx body is not buffered and is not
      * subject to {@link HttpTransportConfiguration#maxResponseBytes()}; closing the response releases the connection.
-     * Other responses are buffered like {@link #execute(HttpRequest)}, with the same size limit.
+     * Other responses are buffered like {@link #execute(HttpRequest)}, with the same size limit and the same cut of an
+     * oversized 4xx or 5xx body.
      *
      * @param request request to send
      * @return open response, to be closed by the caller
@@ -246,6 +248,12 @@ final class OkHttpTransport implements HttpTransport {
 
     private HttpResponse bufferedResponse(final HttpRequest request, final Response response, final ResponseBody body)
             throws IOException {
+        if (isErrorStatus(response)) {
+            return new HttpResponse(
+                    response.code(),
+                    fromOkHttpHeaders(response.headers()),
+                    HttpBody.of(BoundedBodyReaders.readAtMost(body.byteStream(), maxResponseBytes)));
+        }
         if (isOversizedBodyDeclared(request, response, body)) {
             throw new ResponseTooLargeException(maxResponseBytes);
         }
@@ -273,6 +281,10 @@ final class OkHttpTransport implements HttpTransport {
     private boolean isOversizedBodyDeclared(
             final HttpRequest request, final Response response, final ResponseBody body) {
         return body.contentLength() > maxResponseBytes && hasResponseBody(request, response);
+    }
+
+    private static boolean isErrorStatus(final Response response) {
+        return response.code() >= HttpStatus.BAD_REQUEST.code();
     }
 
     // A HEAD response, 204, 205 and 304 may announce a Content-Length but have no body.

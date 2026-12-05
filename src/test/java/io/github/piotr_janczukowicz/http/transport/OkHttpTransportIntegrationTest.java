@@ -678,14 +678,33 @@ class OkHttpTransportIntegrationTest {
     }
 
     @Test
-    void stream_shouldThrowResponseTooLarge_whenErrorBodyExceedsLimit() {
+    void stream_shouldCutTheBody_whenErrorBodyExceedsLimit() throws Exception {
         HTTP.stub(GET, USER_PATH, status(HttpStatus.NOT_FOUND).body(new byte[64]));
         final HttpRequest request = new HttpRequest(GET, HTTP.uri(USER_PATH), HttpHeaders.empty(), null);
 
-        try (final HttpTransport transport = limitedTransport(16)) {
-            final Throwable thrown = catchThrowable(() -> transport.stream(request));
+        try (final HttpTransport transport = limitedTransport(16);
+                final HttpStreamResponse response = transport.stream(request)) {
+            assertSoftly(softly -> {
+                softly.assertThat(response.statusCode()).isEqualTo(HttpStatus.NOT_FOUND.code());
+                softly.assertThat(response.bufferedResponse().body().mapBytes(bytes -> bytes, () -> new byte[0]))
+                        .hasSize(16);
+            });
+        }
+    }
 
-            assertThat(thrown).isInstanceOf(ResponseTooLargeException.class);
+    @Test
+    void execute_shouldCutTheBody_whenErrorBodyExceedsLimit() throws Exception {
+        HTTP.stub(GET, USER_PATH, status(HttpStatus.INTERNAL_SERVER_ERROR).body(new byte[64]));
+        final HttpRequest request = new HttpRequest(GET, HTTP.uri(USER_PATH), HttpHeaders.empty(), null);
+
+        try (final HttpTransport transport = limitedTransport(16)) {
+            final HttpResponse response = transport.execute(request);
+
+            assertSoftly(softly -> {
+                softly.assertThat(response.statusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.code());
+                softly.assertThat(response.body().mapBytes(bytes -> bytes, () -> new byte[0]))
+                        .hasSize(16);
+            });
         }
     }
 

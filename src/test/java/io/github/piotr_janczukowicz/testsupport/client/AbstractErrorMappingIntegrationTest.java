@@ -88,6 +88,32 @@ public abstract class AbstractErrorMappingIntegrationTest<C extends AutoCloseabl
         });
     }
 
+    @Test
+    protected final void fetch_shouldMapTheStatusAndTruncateTheBody_whenTheErrorBodyExceedsTheLimit() {
+        stub(GET, ITEM, json(400, "{\"message\":\"" + "x".repeat(10_000) + "\"}"));
+        final C client = client(WireOptions.defaults().withMaxResponseBytes(64));
+
+        final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
+
+        assertThat(thrown).isInstanceOfSatisfying(HttpException.class, failure -> {
+            assertThat(failure.statusCode()).isEqualTo(400);
+            assertThat(failure.body().orElseThrow()).hasSizeLessThanOrEqualTo(64);
+        });
+    }
+
+    @Test
+    protected final void stream_shouldMapTheStatusAndTruncateTheBody_whenTheErrorBodyExceedsTheLimit() {
+        stub(GET, ITEM, json(400, "{\"message\":\"" + "x".repeat(10_000) + "\"}"));
+        final C client = client(WireOptions.defaults().withMaxResponseBytes(64));
+
+        final Throwable thrown = catchThrowable(() -> caller(client).stream(get(ITEM), response -> "unused"));
+
+        assertThat(thrown).isInstanceOfSatisfying(HttpException.class, failure -> {
+            assertThat(failure.statusCode()).isEqualTo(400);
+            assertThat(failure.body().orElseThrow()).hasSizeLessThanOrEqualTo(64);
+        });
+    }
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"{\"message\":", "[1,2,3]", "\"just text\"", "null", "{\"message\":42}"})
     protected final void fetch_shouldMapTheStatus_whenTheErrorBodyIsNotTheErrorObject(final String body) {

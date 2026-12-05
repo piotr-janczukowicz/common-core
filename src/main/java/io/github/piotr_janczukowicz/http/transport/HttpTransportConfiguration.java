@@ -33,7 +33,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Response bodies are buffered in memory in one array. {@code maxResponseBytes} bounds the buffered (decompressed)
  * size and must not exceed {@link IoUtils#MAX_BUFFER_BYTES} ({@code Integer.MAX_VALUE - 8}); a larger body fails with
- * {@link ResponseTooLargeException}.
+ * {@link ResponseTooLargeException}, except the body of a 4xx or 5xx response, which is cut at the limit and returned.
  *
  * <p><b>Memory.</b> The limit applies to each call, not to the transport as a whole: the buffered bodies in memory at
  * once can reach {@code maxConcurrentRequests} times {@code maxResponseBytes} (with the defaults of 100 and 64 MiB, 6.4
