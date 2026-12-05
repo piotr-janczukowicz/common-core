@@ -24,7 +24,7 @@ public record QueryDocument(String text, Map<String, Object> variables) {
      *
      * @return the {@code query} text and the {@code variables}, in that order
      */
-    public Map<String, Object> requestBody() {
+    Map<String, Object> requestBody() {
         final Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", text);
         body.put("variables", variables);

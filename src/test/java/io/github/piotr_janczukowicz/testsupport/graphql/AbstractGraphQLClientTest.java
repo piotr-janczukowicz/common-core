@@ -21,6 +21,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -49,7 +50,8 @@ public abstract class AbstractGraphQLClientTest<C extends AutoCloseable, G> {
 
     private static final String TOKEN = "test-token";
     private static final String ERROR = "{\"message\":\"not found\",\"path\":[\"items\",0]}";
-    private static final GraphQLError ERROR_VALUE = new GraphQLError("not found", List.of("items", "0"));
+    private static final GraphQLError ERROR_VALUE =
+            new GraphQLError("not found", List.of("items", "0"), null, Map.of());
 
     /**
      * Creates a vendor client.

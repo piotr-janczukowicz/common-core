@@ -6,18 +6,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The GraphQL multipart request of a document that carries uploads: an {@code operations} part (the query, with
  * {@code null} in the place of each upload), a {@code map} part (which file part fills which variable) and one file
  * part per upload, named {@code 0}, {@code 1} and so on in the order of the variables.
  */
-public final class MultipartRequest {
+final class MultipartRequest {
 
     private static final String VARIABLES = "variables";
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final Map<String, List<String>> map = new LinkedHashMap<>();
     private final List<Upload> uploads = new ArrayList<>();
@@ -30,7 +29,7 @@ public final class MultipartRequest {
      * @param document the document to send
      * @return whether some variable holds an {@link Upload}, directly or inside an input object or list
      */
-    public static boolean hasUploads(final QueryDocument document) {
+    static boolean hasUploads(final QueryDocument document) {
         final MultipartRequest request = new MultipartRequest();
         request.replace(document.variables(), VARIABLES);
         return !request.uploads.isEmpty();
@@ -40,10 +39,11 @@ public final class MultipartRequest {
      * Builds the multipart request of a document.
      *
      * @param document the document to send
+     * @param toJson writes a value as JSON text, for the {@code operations} and {@code map} parts
      * @return the form, whose body and content type belong on one POST request
      * @throws IllegalStateException if the document carries no upload
      */
-    public static MultipartFormData toForm(final QueryDocument document) {
+    static MultipartFormData toForm(final QueryDocument document, final Function<Object, String> toJson) {
         final MultipartRequest request = new MultipartRequest();
         final Object variables = request.replace(document.variables(), VARIABLES);
         if (request.uploads.isEmpty()) {
@@ -53,8 +53,8 @@ public final class MultipartRequest {
         operations.put("query", document.text());
         operations.put(VARIABLES, variables);
         final MultipartFormData.Builder form = MultipartFormData.builder()
-                .text("operations", MAPPER.writeValueAsString(operations))
-                .text("map", MAPPER.writeValueAsString(request.map));
+                .text("operations", toJson.apply(operations))
+                .text("map", toJson.apply(request.map));
         for (int index = 0; index < request.uploads.size(); index++) {
             final Upload upload = request.uploads.get(index);
             form.file(String.valueOf(index), upload.filename(), upload.mediaType(), upload.content());

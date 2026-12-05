@@ -7,17 +7,23 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import io.github.piotr_janczukowicz.graphql.Setting;
 import io.github.piotr_janczukowicz.graphql.Upload;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
+import io.github.piotr_janczukowicz.json.JsonCodec;
+import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 @UnitTest
 class MultipartRequestTest {
 
     private static final String QUERY = "mutation($input:UpInput!){up(input:$input){id}}";
+    private static final JsonCodec CODEC = PlainJsonCodec.create();
+    private static final Function<Object, String> ENCODER =
+            value -> new String(CODEC.encode(value), StandardCharsets.UTF_8);
 
     private static String body(final MultipartFormData form) {
         return form.body().mapBytes(bytes -> new String(bytes, StandardCharsets.UTF_8), () -> "");
@@ -55,14 +61,14 @@ class MultipartRequestTest {
         variables.put("settings", List.of(new Setting.Text("a"), new Setting.Texts(List.of("b"))));
         variables.put("file", Upload.of("a.txt", "text/plain", new byte[] {'A'}));
 
-        final String body = body(MultipartRequest.toForm(new QueryDocument(QUERY, variables)));
+        final String body = body(MultipartRequest.toForm(new QueryDocument(QUERY, variables), ENCODER));
 
         assertThat(body).contains("\"variables\":{\"settings\":[\"a\",[\"b\"]],\"file\":null}");
     }
 
     @Test
     void toForm_shouldWriteTheOperationsTheMapAndOneFilePartPerUpload_whenTheDocumentCarriesUploads() {
-        final MultipartFormData form = MultipartRequest.toForm(document());
+        final MultipartFormData form = MultipartRequest.toForm(document(), ENCODER);
 
         final String body = body(form);
 
@@ -80,10 +86,22 @@ class MultipartRequestTest {
     }
 
     @Test
+    void toForm_shouldWriteTheOperationsAndTheMapWithTheGivenEncoder_whenTheEncoderIsCustom() {
+        final MultipartFormData form = MultipartRequest.toForm(document(), value -> "<json>");
+
+        final String body = body(form);
+
+        assertSoftly(softly -> {
+            softly.assertThat(body).contains("name=\"operations\"\r\n\r\n<json>\r\n");
+            softly.assertThat(body).contains("name=\"map\"\r\n\r\n<json>\r\n");
+        });
+    }
+
+    @Test
     void toForm_shouldRefuse_whenTheDocumentCarriesNoUpload() {
         final QueryDocument document = new QueryDocument(QUERY, Map.of("input", Map.of("title", "x")));
 
-        final Throwable thrown = catchThrowable(() -> MultipartRequest.toForm(document));
+        final Throwable thrown = catchThrowable(() -> MultipartRequest.toForm(document, ENCODER));
 
         assertThat(thrown).isInstanceOf(IllegalStateException.class);
     }

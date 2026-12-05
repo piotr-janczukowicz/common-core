@@ -22,6 +22,8 @@ import io.github.piotr_janczukowicz.http.client.HttpClient;
 import io.github.piotr_janczukowicz.http.client.HttpClientCaller;
 import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
+import io.github.piotr_janczukowicz.json.JsonCodec;
+import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -30,6 +32,7 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -123,6 +126,33 @@ class OperationSenderTest {
     }
 
     @Test
+    void send_shouldWriteTheMultipartJsonWithTheCodecOfTheCaller_whenTheDocumentCarriesAnUpload() throws IOException {
+        when(transport.execute(any())).thenReturn(ok("{\"data\":{\"login\":\"octo\"}}"));
+        final JsonCodec marking = new JsonCodec() {
+            @Override
+            public <T> T decode(final byte[] json, final Class<T> type) {
+                return PlainJsonCodec.create().decode(json, type);
+            }
+
+            @Override
+            public <T> T decode(final byte[] json, final JsonType<T> type) {
+                return PlainJsonCodec.create().decode(json, type);
+            }
+
+            @Override
+            public byte[] encode(final Object value) {
+                return "{\"marked\":true}".getBytes(StandardCharsets.UTF_8);
+            }
+        };
+        final OperationSender marked =
+                OperationSender.of(new HttpClientCaller(client, marking), ENDPOINT, Refused::new);
+
+        marked.send(planLogin(Upload.of("a.txt", "text/plain", new byte[] {'A'})));
+
+        assertThat(body(sent())).contains("name=\"operations\"\r\n\r\n{\"marked\":true}\r\n");
+    }
+
+    @Test
     void send_shouldThrowTheExceptionOfTheErrors_whenTheResponseHasErrorsBesideData() throws IOException {
         when(transport.execute(any()))
                 .thenReturn(ok("{\"data\":{\"login\":\"octo\"},\"errors\":[{\"message\":\"no\"}]}"));
@@ -133,7 +163,8 @@ class OperationSenderTest {
         assertThat(thrown)
                 .isInstanceOfSatisfying(
                         Refused.class,
-                        refused -> assertThat(refused.errors).containsExactly(new GraphQLError("no", List.of())));
+                        refused -> assertThat(refused.errors)
+                                .containsExactly(new GraphQLError("no", List.of(), null, Map.of())));
     }
 
     @Test

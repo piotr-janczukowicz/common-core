@@ -8,6 +8,7 @@ import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -19,6 +20,8 @@ import org.jspecify.annotations.Nullable;
  * as a multipart request, every other one as JSON.
  */
 public final class OperationSender {
+
+    private static final HttpCall ENCODING_CALL = HttpCall.post("/");
 
     private final AbstractHttpCaller caller;
     private final Supplier<HttpCall> endpoint;
@@ -85,9 +88,17 @@ public final class OperationSender {
         return PageWalk.stream(first, maxPages, paging -> send(plan.apply(paging)));
     }
 
+    private String toJson(final Object value) {
+        return caller.json(ENCODING_CALL, value)
+                .body()
+                .mapBytes(bytes -> new String(bytes, StandardCharsets.UTF_8), () -> {
+                    throw new IllegalStateException("the caller wrote no JSON body");
+                });
+    }
+
     private HttpCall call(final QueryDocument document) {
         if (MultipartRequest.hasUploads(document)) {
-            return caller.multipart(endpoint.get(), MultipartRequest.toForm(document));
+            return caller.multipart(endpoint.get(), MultipartRequest.toForm(document, this::toJson));
         }
         return caller.json(endpoint.get(), document.requestBody());
     }
