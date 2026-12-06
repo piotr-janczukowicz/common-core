@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.piotr_janczukowicz.http.Digests;
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.client.authentication.Authentication.Type;
+import io.github.piotr_janczukowicz.test.http.TestDigests;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class AuthenticationHeaderCredentialTest {
     void ofHeader_shouldDefaultIdentityToKeyedDigest_whenNoIdentityGiven() {
         final Authentication authentication = Authentication.ofHeader("JOB-TOKEN", "glcbt-abc");
 
-        assertThat(authentication.identity()).isEqualTo(Digests.keyedSha256Hex("glcbt-abc"));
+        assertThat(authentication.identity()).isEqualTo(TestDigests.of("glcbt-abc"));
     }
 
     @Test

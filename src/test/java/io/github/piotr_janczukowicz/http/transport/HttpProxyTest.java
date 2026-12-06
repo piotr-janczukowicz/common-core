@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class HttpProxyTest {
 
     @Test
-    void factories_shouldSetTypeHostAndPort() {
+    void factories_shouldSetTypeHostAndPort_whenCalled() {
         assertSoftly(softly -> {
             softly.assertThat(HttpProxy.http("proxy.internal", 3128).type()).isEqualTo(HttpProxy.Type.HTTP);
             softly.assertThat(HttpProxy.socks("proxy.internal", 1080).type()).isEqualTo(HttpProxy.Type.SOCKS);
@@ -23,7 +23,7 @@ class HttpProxyTest {
     }
 
     @Test
-    void withCredentials_shouldKeepProxyAndHideSecretInToString() {
+    void withCredentials_shouldKeepProxyAndHideSecretInToString_whenCredentialsAreGiven() {
         final HttpProxy proxy = HttpProxy.http("proxy.internal", 3128).withCredentials("octo", "s3cret");
 
         assertSoftly(softly -> {

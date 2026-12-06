@@ -32,7 +32,7 @@ class HttpNetworkConfigurationTest {
     }
 
     @Test
-    void none_shouldHaveNothingSet() {
+    void none_shouldHaveNothingSet_whenRead() {
         final HttpNetworkConfiguration none = HttpNetworkConfiguration.none();
 
         assertSoftly(softly -> {
@@ -45,7 +45,7 @@ class HttpNetworkConfigurationTest {
     }
 
     @Test
-    void builder_shouldCollectAllSettings() throws Exception {
+    void builder_shouldCollectAllSettings_whenEverySettingIsGiven() throws Exception {
         final HostResolver resolver = host -> List.of(InetAddress.getLoopbackAddress());
         final SSLContext context = SSLContext.getDefault();
         final X509TrustManager trust = new TrustNothing();
@@ -75,7 +75,7 @@ class HttpNetworkConfigurationTest {
     }
 
     @Test
-    void certificatePins_shouldBeUnmodifiable() {
+    void certificatePins_shouldBeUnmodifiable_whenRead() {
         final HttpNetworkConfiguration config = HttpNetworkConfiguration.builder()
                 .certificatePin("a.example", PIN_A)
                 .build();

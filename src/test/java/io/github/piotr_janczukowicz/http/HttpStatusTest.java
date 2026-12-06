@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
@@ -53,5 +55,23 @@ class HttpStatusTest {
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("statusCode must be between 100 and 599");
+    }
+
+    @ParameterizedTest
+    @EnumSource(HttpStatus.class)
+    void of_shouldReturnTheStatus_whenTheLibraryNamesTheCode(final HttpStatus status) {
+        final int statusCode = status.code();
+
+        final Optional<HttpStatus> found = HttpStatus.of(statusCode);
+
+        assertThat(found).contains(status);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {99, 418, 599, 600})
+    void of_shouldReturnEmpty_whenTheLibraryNamesNoStatusWithTheCode(final int statusCode) {
+        final Optional<HttpStatus> found = HttpStatus.of(statusCode);
+
+        assertThat(found).isEmpty();
     }
 }

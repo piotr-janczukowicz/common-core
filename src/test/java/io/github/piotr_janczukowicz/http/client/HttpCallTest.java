@@ -181,4 +181,54 @@ class HttpCallTest {
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no API path");
     }
+
+    @Test
+    void withHeader_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        assertThat(readOnlyPost().withHeader("X-Test", "1").readOnly()).isTrue();
+    }
+
+    @Test
+    void withHeaders_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        assertThat(readOnlyPost().withHeaders(HttpHeaders.of("X-Test", "1")).readOnly())
+                .isTrue();
+    }
+
+    @Test
+    void withBody_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        assertThat(readOnlyPost().withBody(HttpBody.of(new byte[] {1})).readOnly())
+                .isTrue();
+    }
+
+    @Test
+    void withQuery_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        assertThat(readOnlyPost().withQuery(Map.of("a", "b")).readOnly()).isTrue();
+    }
+
+    @Test
+    void withQueryValues_shouldKeepReadOnly_whenTheCallIsReadOnly() {
+        assertThat(readOnlyPost().withQueryValues(Map.of("a", List.of("b"))).readOnly())
+                .isTrue();
+    }
+
+    @Test
+    void get_shouldNotBeReadOnly_whenBuiltFromAPath() {
+        assertThat(HttpCall.get("/a").readOnly()).isFalse();
+    }
+
+    @Test
+    void post_shouldNotBeReadOnly_whenBuiltFromAPath() {
+        assertThat(HttpCall.post("/a").readOnly()).isFalse();
+    }
+
+    @Test
+    void of_shouldNotBeReadOnly_whenBuiltFromAUri() {
+        assertThat(HttpCall.of(HttpMethod.GET, URI.create("https://api.example.test/a"))
+                        .readOnly())
+                .isFalse();
+    }
+
+    private static HttpCall readOnlyPost() {
+        final HttpCall call = HttpCall.post("/graphql");
+        return new HttpCall(call.method(), call.target(), call.query(), call.headers(), call.body(), true);
+    }
 }

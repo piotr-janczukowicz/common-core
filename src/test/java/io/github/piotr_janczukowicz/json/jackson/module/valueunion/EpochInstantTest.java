@@ -94,14 +94,14 @@ class EpochInstantTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"true", "{}", "[]", "[1]"})
-    void read_shouldRefuseAnyOtherToken(final String token) {
+    void read_shouldRefuseAnyOtherToken_whenTheTokenIsNotANumberOrText(final String token) {
         assertThat(readSeconds("{\"at\":" + token + "}")).isInstanceOf(DatabindException.class);
         assertThat(readMillis("{\"at\":" + token + "}")).isInstanceOf(DatabindException.class);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"99999999999999999999999", "9223372036854775807", "-9223372036854775808", "1e400"})
-    void read_shouldRefuseAnOutOfRangeNumber(final String number) {
+    void read_shouldRefuseAnOutOfRangeNumber_whenTheNumberIsOutOfRange(final String number) {
         assertThat(readSeconds("{\"at\":" + number + "}")).isInstanceOf(DatabindException.class);
     }
 
@@ -112,7 +112,7 @@ class EpochInstantTest {
     }
 
     @Test
-    void read_shouldRefuseMalformedText() {
+    void read_shouldRefuseMalformedText_whenTheTextIsMalformed() {
         assertThat(readMillis("{\"at\":\"yesterday\"}")).isInstanceOf(DatabindException.class);
     }
 
@@ -150,7 +150,7 @@ class EpochInstantTest {
     }
 
     @Test
-    void write_shouldRefuseAnInstantBeyondTheMillisecondRange() {
+    void write_shouldRefuseAnInstantBeyondTheMillisecondRange_whenTheInstantIsBeyondTheRange() {
         final Throwable thrown = catchThrowable(
                 () -> MAPPER.writeValueAsString(new Millis(Instant.ofEpochSecond(Long.MAX_VALUE / 1000 + 1))));
 
@@ -175,7 +175,7 @@ class EpochInstantTest {
     }
 
     @Test
-    void module_shouldReportItsVersionThroughTheIntrospector() {
+    void module_shouldReportItsVersionThroughTheIntrospector_whenTheVersionIsAsked() {
         assertThat(new ValueUnionModule.EpochInstantIntrospector().version())
                 .isEqualTo(new ValueUnionModule().version());
     }

@@ -110,7 +110,7 @@ class ImmutableCopiesTest {
     }
 
     @Test
-    void constructor_shouldRejectInstantiation() throws Exception {
+    void constructor_shouldRejectInstantiation_whenCalled() throws Exception {
         final Constructor<ImmutableCopies> constructor = ImmutableCopies.class.getDeclaredConstructor();
         constructor.setAccessible(true);
 

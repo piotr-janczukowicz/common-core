@@ -70,7 +70,7 @@ class EmptyObjectAsNullTest {
     }
 
     @Test
-    void module_shouldReportItsVersionThroughTheIntrospector() {
+    void module_shouldReportItsVersionThroughTheIntrospector_whenTheVersionIsAsked() {
         assertThat(new ValueUnionModule.EmptyObjectAsNullIntrospector().version())
                 .isEqualTo(new ValueUnionModule().version());
     }

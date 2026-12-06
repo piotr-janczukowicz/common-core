@@ -217,7 +217,7 @@ class RetryingHttpTransportRateLimitTest {
         final RandomGenerator random = new FixedRandom(
                 0L, Duration.ofSeconds(2).toNanos(), Duration.ofSeconds(7).toNanos());
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
+        try (final RetryingHttpTransport transport = TestRetrying.of(
                 delegate,
                 configuration,
                 RateLimitDetectors.bucketed(),
@@ -421,7 +421,7 @@ class RetryingHttpTransportRateLimitTest {
         final CountDownLatch sleeping = new CountDownLatch(2);
         final ExecutorService executor = Executors.newFixedThreadPool(2);
 
-        try (final RetryingHttpTransport transport = new RetryingHttpTransport(
+        try (final RetryingHttpTransport transport = TestRetrying.of(
                 delegate,
                 configuration,
                 RateLimitDetectors.spentQuota(),
@@ -949,6 +949,28 @@ class RetryingHttpTransportRateLimitTest {
     }
 
     @Test
+    void execute_shouldReplayRejectionWithoutBody_whenTheLimitCameInASuccessfulResponse() throws Exception {
+        script.add(spent(RateLimitDetectors.LIMITED_HEADER, "3600", ETAG, "\"abc\"", CONTENT_LENGTH, "10"));
+
+        try (final RetryingHttpTransport transport =
+                transport(config(), RateLimitDetectors.limitedSuccess(), new FixedRandom())) {
+            final HttpResponse first = transport.execute(get("/graphql"));
+            final HttpResponse blocked = transport.execute(get("/user"));
+
+            assertSoftly(softly -> {
+                softly.assertThat(first.statusCode()).isEqualTo(200);
+                softly.assertThat(blocked.statusCode()).isEqualTo(TOO_MANY);
+                softly.assertThat(blocked.header(HttpHeaderNames.X_CLIENT_RATE_LIMIT_GATE))
+                        .contains(RateLimitGateHeaders.BLOCKED);
+                softly.assertThat(blocked.header(ETAG)).isEmpty();
+                softly.assertThat(blocked.header(CONTENT_LENGTH)).isEmpty();
+            });
+        }
+
+        verify(delegate, times(1)).execute(any());
+    }
+
+    @Test
     void stream_shouldHoldBucketUntilReset_whenStreamedSuccessReportsSpentQuota() throws Exception {
         script.add(HttpStreamResponse.streaming(
                 HttpStatus.OK.code(),
@@ -1123,7 +1145,8 @@ class RetryingHttpTransportRateLimitTest {
                 ParsedUrl.of(URI.create("https://api.example.test/user")),
                 HttpHeaders.of(AUTHORIZATION, "Bearer " + token),
                 null,
-                credentialId);
+                credentialId,
+                false);
     }
 
     private static int callsOf(final HttpTransport transport) {

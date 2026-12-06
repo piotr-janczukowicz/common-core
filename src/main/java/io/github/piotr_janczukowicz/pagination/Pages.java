@@ -1,9 +1,12 @@
 package io.github.piotr_janczukowicz.pagination;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
 import java.io.IOException;
 import java.io.Serial;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Spliterator;
 import java.util.function.Consumer;
@@ -73,10 +76,12 @@ public final class Pages {
      * @param consumer receives each page; a failure it throws is not an I/O failure of the walk and is left alone
      * @param <T> type of an item
      * @param <P> page type
+     * @throws NullPointerException if {@code consumer} is {@code null}; no page is loaded
      * @throws IOException if loading a page fails
      */
     public static <T, P extends Page<T, P>> void forEachPage(final P first, final Consumer<P> consumer)
             throws IOException {
+        requireNonNull(consumer, "consumer");
         try {
             pages(first).forEach(consumer);
         } catch (final WalkFailure ex) {
@@ -85,7 +90,7 @@ public final class Pages {
     }
 
     static IOException checked(final UncheckedIOException failure) {
-        return failure.getCause();
+        return Objects.requireNonNull(failure.getCause());
     }
 
     private static final class WalkFailure extends UncheckedIOException {

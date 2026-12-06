@@ -15,7 +15,7 @@ import tools.jackson.databind.ext.javatime.deser.InstantDeserializer;
  *
  * <p>Every other input (fractional seconds, an offset, a leap second, a number, an out-of-range field, a malformed
  * string) is passed unchanged to Jackson's own {@link InstantDeserializer}, so accepted values, failures and messages
- * stay the same as before.
+ * are those of {@link InstantDeserializer}.
  */
 public final class FastInstantDeserializer extends StdDeserializer<Instant> {
 

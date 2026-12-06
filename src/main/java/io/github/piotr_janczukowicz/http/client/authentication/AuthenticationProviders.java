@@ -41,6 +41,25 @@ public final class AuthenticationProviders {
     }
 
     /**
+     * Bearer token from {@code tokens} on each request, of the principal {@code identity}. The identity stays the same
+     * when the token changes, so the rate-limit state and the response cache survive each replacement; it must be
+     * unique per principal. A 401 is not retried.
+     *
+     * @param identity name of the principal, such as a service account; it appears in logs, so it must not be the token
+     * @param tokens token supplier, called on each request; an exception it throws reaches the caller of that request
+     *     unchanged
+     * @return provider that sends {@code Bearer} with the value {@code tokens} returns; its {@code toString} shows the
+     *     identity only
+     * @throws NullPointerException if an argument is {@code null}, or at request time if {@code tokens} returns
+     *     {@code null}
+     * @throws IllegalArgumentException if {@code identity} is blank, or at request time if {@code tokens} returns a
+     *     blank value
+     */
+    public static AuthenticationProvider bearer(final String identity, final Supplier<String> tokens) {
+        return new IdentifiedBearerAuthenticationProvider(identity, tokens);
+    }
+
+    /**
      * Bearer token from {@code tokens} on each request, which is renewed after a 401 when {@code canRenew} accepts the
      * rejected token. Use it for a token that the caller refreshes after it expires, such as an OAuth user token: the
      * predicate receives the token value that the server rejected and returns {@code true} once a different token is

@@ -78,7 +78,7 @@ class EnumUtilsTest {
     }
 
     @Test
-    void index_shouldApplyMappingOncePerConstant() {
+    void index_shouldApplyMappingOncePerConstant_whenCalled() {
         final AtomicInteger mappings = new AtomicInteger();
         final Function<SampleWireEnum, String> countingWire = constant -> {
             mappings.incrementAndGet();

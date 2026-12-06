@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ParsedUrlTest {
 
     @Test
-    void of_shouldExposeNormalisedParts() {
+    void of_shouldExposeNormalisedParts_whenTheUrlIsParsed() {
         final ParsedUrl url = ParsedUrl.of(URI.create("HTTPS://API.Example.Test/a/./b/../c?x=1"));
 
         assertSoftly(softly -> {
@@ -74,7 +74,7 @@ class ParsedUrlTest {
     }
 
     @Test
-    void resolve_shouldResolveRelativeAndAbsoluteReferences() {
+    void resolve_shouldResolveRelativeAndAbsoluteReferences_whenGivenEitherForm() {
         final ParsedUrl base = ParsedUrl.of(URI.create("https://api.example.test/v1/users/alice"));
 
         assertSoftly(softly -> {
@@ -104,7 +104,7 @@ class ParsedUrlTest {
     }
 
     @Test
-    void withQueryValues_shouldAppendAndEncodeValues() {
+    void withQueryValues_shouldAppendAndEncodeValues_whenValuesAreAdded() {
         final ParsedUrl url = ParsedUrl.of(URI.create("https://api.example.test/a?keep=1"));
 
         final ParsedUrl withQuery = url.withQueryValues(Map.of("q", List.of("a b", "c|d", "{e}", "zażółć")));
@@ -123,7 +123,7 @@ class ParsedUrlTest {
     }
 
     @Test
-    void hasSameOrigin_shouldCompareSchemeHostAndEffectivePort() {
+    void hasSameOrigin_shouldCompareSchemeHostAndEffectivePort_whenTwoUrlsAreCompared() {
         final ParsedUrl base = ParsedUrl.of(URI.create("https://api.example.test/a"));
 
         assertSoftly(softly -> {
@@ -139,7 +139,7 @@ class ParsedUrlTest {
     }
 
     @Test
-    void describeSafe_shouldDropQueryUserInfoAndDefaultPortAndBracketIpv6() {
+    void describeSafe_shouldDropQueryUserInfoAndDefaultPortAndBracketIpv6_whenTheUrlIsDescribed() {
         assertSoftly(softly -> {
             softly.assertThat(ParsedUrl.of(URI.create("https://user:pw@api.example.test:443/a/b?token=secret#frag"))
                             .describeSafe())
@@ -153,14 +153,14 @@ class ParsedUrlTest {
     }
 
     @Test
-    void toString_shouldShowOnlyTheSafeForm() {
+    void toString_shouldShowOnlyTheSafeForm_whenTheUrlIsPrinted() {
         final ParsedUrl url = ParsedUrl.of(URI.create("https://api.example.test/a?token=secret"));
 
         assertThat(url.toString()).isEqualTo("https://api.example.test/a").doesNotContain("secret");
     }
 
     @Test
-    void equalsAndHashCode_shouldFollowTheNormalisedUrl() {
+    void equalsAndHashCode_shouldFollowTheNormalisedUrl_whenUrlsAreCompared() {
         final ParsedUrl first = ParsedUrl.of(URI.create("https://API.example.test/a/./b"));
         final ParsedUrl same = ParsedUrl.of(URI.create("https://api.example.test/a/b"));
         final ParsedUrl other = ParsedUrl.of(URI.create("https://api.example.test/a/c"));

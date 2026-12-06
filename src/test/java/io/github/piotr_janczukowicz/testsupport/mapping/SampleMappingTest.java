@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class SampleMappingTest extends AbstractMappingTest {
 
-    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    private static final JsonMapper MAPPER = JsonMapper.shared();
 
     record Sample(String name, int count) {}
 

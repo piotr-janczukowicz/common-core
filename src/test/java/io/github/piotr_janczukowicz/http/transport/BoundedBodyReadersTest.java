@@ -35,6 +35,33 @@ class BoundedBodyReadersTest {
     }
 
     @Test
+    void readAtMost_shouldCutTheBody_whenItExceedsTheLimit() throws Exception {
+        final InputStream body = new ByteArrayInputStream(new byte[] {1, 2, 3, 4});
+
+        final byte[] read = BoundedBodyReaders.readAtMost(body, 2);
+
+        assertThat(read).containsExactly(1, 2);
+    }
+
+    @Test
+    void readAtMost_shouldReturnAllBytes_whenBodyIsWithinLimit() throws Exception {
+        final InputStream body = new ByteArrayInputStream(new byte[] {1, 2});
+
+        final byte[] read = BoundedBodyReaders.readAtMost(body, 8);
+
+        assertThat(read).containsExactly(1, 2);
+    }
+
+    @Test
+    void readAtMost_shouldReturnNothing_whenLimitIsNegative() throws Exception {
+        final InputStream body = new ByteArrayInputStream(new byte[] {1, 2});
+
+        final byte[] read = BoundedBodyReaders.readAtMost(body, -1);
+
+        assertThat(read).isEmpty();
+    }
+
+    @Test
     void readAll_shouldThrowResponseTooLargeWithLimitCause_whenBodyExceedsLimit() {
         final InputStream body = new ByteArrayInputStream(new byte[20_001]);
 

@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoNullEle
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
+import java.time.temporal.Temporal;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,17 +91,25 @@ public final class QueryParameters {
     }
 
     /**
-     * Adds a number, a boolean, a date or an instant with its {@code String.valueOf}.
+     * Adds a value with its {@code String.valueOf}. The accepted types are {@link Number}, {@link Boolean},
+     * {@link java.time.temporal.Temporal} (a date or an instant) and {@link CharSequence}.
      *
      * @param name the parameter name
      * @param value the value, or {@code null} to leave it out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank
+     * @throws IllegalArgumentException if {@code name} is blank, or {@code value} has another type
      */
     public QueryParameters value(final String name, final @Nullable Object value) {
         requireNotBlank(name, NAME);
         if (value != null) {
+            if (!(value instanceof Number
+                    || value instanceof Boolean
+                    || value instanceof Temporal
+                    || value instanceof CharSequence)) {
+                throw new IllegalArgumentException("query parameter " + name + " has unsupported type "
+                        + value.getClass().getName());
+            }
             query.put(name, String.valueOf(value));
         }
         return this;

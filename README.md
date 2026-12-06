@@ -11,10 +11,11 @@ Shared building blocks for the `io.github.piotr-janczukowicz` libraries and any 
 Jackson 3, in one artifact:
 
 - **Utilities**: fail-fast argument checks, blank-safe string helpers, enum lookup from wire strings, bounded stream reads,
-  ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@RecordBuilder`.
+  ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@Experimental` and `@Generated`.
 - **JSON**: a Jackson-free `JsonCodec` contract, an `OptionalNull` wrapper for PATCH-style payloads, Jackson adapters for
   union-shaped JSON, a module that reads collections as immutable ones, and a serializer that writes `5.0` as `5`.
-- **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types.
+- **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types, and the
+  runtime of the typed GraphQL clients.
 - **HTTP**: a small stack for REST clients, built on OkHttp, with immutable request and response types, a transport with
   composable decorators, and a client with authentication, redirects, an origin guard and polling.
 
@@ -32,8 +33,8 @@ Jackson 3, in one artifact:
 Replace `LATEST_VERSION` with the version in the Maven Central badge at the top of this page, or with the newest entry on
 the [releases page](https://github.com/piotr-janczukowicz/common-core/releases).
 
-OkHttp, Jackson 3 (`tools.jackson`) and SLF4J come with it. `org.jspecify` and `record-builder-core` are `requires static` in
-the module descriptor: nothing needs them at run time except your own use of the `@RecordBuilder` annotation processor.
+OkHttp, Jackson 3 (`tools.jackson`) and SLF4J come with it. `org.jspecify` is `requires static` in the module descriptor:
+nothing needs it at run time.
 
 The test helpers are published as a test-jar: scripted transports and loopback servers for the HTTP stack, a mutable clock,
 the `@UnitTest` and `@IntegrationTest` tags:
@@ -70,10 +71,7 @@ JDK and the [JSpecify](https://jspecify.dev) nullness annotations.
 | [`LazyValue`](src/main/java/io/github/piotr_janczukowicz/util/LazyValue.java) | A thread-safe memoized supplier; an exception is not cached |
 | [`PaginationConfiguration`](src/main/java/io/github/piotr_janczukowicz/pagination/PaginationConfiguration.java) | A page cap (none by default) and a default `per_page` between 1 and 100 for list pagination |
 | [`Page`](src/main/java/io/github/piotr_janczukowicz/pagination/Page.java) and [`Pages`](src/main/java/io/github/piotr_janczukowicz/pagination/Pages.java) | The page contract of a paginated list, and lazy sequential streams of its items or pages that load a page only when needed |
-| [`LinkHeader`](src/main/java/io/github/piotr_janczukowicz/pagination/LinkHeader.java) | Finds the `rel="next"` relation of an HTTP `Link` header, the link to the next page |
-| [`PageWalkGuard`](src/main/java/io/github/piotr_janczukowicz/pagination/PageWalkGuard.java) | Refuses a next link that was already followed, so a server cannot walk the caller in circles |
-| [`PageQueries`](src/main/java/io/github/piotr_janczukowicz/pagination/PageQueries.java) | `boundPerPage` picks the page size within an endpoint maximum, and `withParameters` adds page parameters to a base query |
-| `@RecordBuilder` | Generates a `RecordNameBuilder` for an annotated record at compile time, marked as generated for JaCoCo |
+| [`@Generated`](src/main/java/io/github/piotr_janczukowicz/annotation/Generated.java) | Marks a type a code generator writes, in the class files: JaCoCo skips it, and NullAway can treat it as unannotated |
 
 ### Validate arguments
 
@@ -115,18 +113,6 @@ enum State {
 ```java
 byte[] body = IoUtils.readAllBounded(stream, 1_000_000); // BoundedReadLimitException past one million bytes
 ```
-
-### Generate a builder for a record
-
-```java
-@RecordBuilder
-public record Point(int x, int y) {}
-
-Point point = PointBuilder.builder().x(1).y(2).build();
-```
-
-This needs the `io.soabase.record-builder:record-builder-processor` annotation processor, which
-[`common-parent`](https://github.com/piotr-janczukowicz/common-parent) configures for you.
 
 ## JSON
 
@@ -257,6 +243,11 @@ Map<String, @Nullable Object> variables = Variables.builder()
         .build();
 ```
 
+The same package holds the public types of the typed GraphQL clients: `Connection` (one page of a connection),
+`Paging` (which page to read), `GraphQLError` (one entry of a response's `errors`) and `Upload` (a file sent with a
+query). Their engine, which the generated selectors call, is in `io.github.piotr_janczukowicz.graphql.internal`. The
+module exports it only to the GraphQL client modules.
+
 ## HTTP
 
 A small HTTP stack for Java 21 REST clients, built on OkHttp: immutable request and response types, a transport with
@@ -349,8 +340,8 @@ sends another credential.
 
 The client follows up to five redirects by default. A GET or HEAD may leave the origin, and then only `Accept` and
 `User-Agent` are kept: `Authorization`, `Proxy-Authorization` and `Cookie` are never forwarded to another origin, and a
-`RedirectPolicy` that lists one of them is rejected. `HttpOriginGuard` accepts an absolute URI only when it matches the
-base origin and path prefix.
+`RedirectPolicy` that lists one of them is rejected. An absolute request URI is sent only when it matches the base
+origin and path prefix.
 
 ### Wait for a result that is computed in the background
 

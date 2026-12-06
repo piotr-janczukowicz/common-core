@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import io.github.piotr_janczukowicz.json.jackson.module.immutable.ImmutableCollectionsModule;
 import io.github.piotr_janczukowicz.json.jackson.module.optionalnull.OptionalNullModule;
 import io.github.piotr_janczukowicz.json.jackson.module.valueunion.ValueUnionModule;
+import java.io.Serial;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,10 +19,15 @@ import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.AnnotatedParameter;
+import tools.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.type.LogicalType;
 
+/** Jackson mapper builders with the settings of this library. */
 public final class JsonMappers {
 
     private JsonMappers() {
@@ -34,12 +40,13 @@ public final class JsonMappers {
      * create.
      *
      * <p>The mapper reads {@code snake_case} names as the camelCase components of a record; ignores properties the type
-     * does not have; refuses a duplicate key and a fractional number for an integer; reads an unknown enum constant as
-     * {@code null}; reads a value whose external type id property is missing as {@code null}, so a
-     * sibling-discriminated union (Jackson's {@code EXTERNAL_PROPERTY}) accepts a body that has the discriminator but
-     * not the value; reads a single value where an array is expected; converts a JSON number or boolean to a
-     * {@link String}, and a JSON string to a collection of one element; decodes collections as immutable ones; reads
-     * and writes {@link io.github.piotr_janczukowicz.json.OptionalNull} through {@link OptionalNullModule}; reads
+     * does not have; refuses a duplicate key, a fractional number for an integer and a missing primitive record
+     * component; reads an unknown enum constant as {@code null}; reads a value whose external type id property is
+     * missing as {@code null}, so a sibling-discriminated union (Jackson's {@code EXTERNAL_PROPERTY}) accepts a body
+     * that has the discriminator but not the value; reads a single value where an array is expected; converts a JSON
+     * number or boolean to a {@link String}, and a JSON string to a collection of one element; decodes collections as
+     * immutable ones, and free-form values (declared {@code Object}) as deeply immutable maps and lists; reads and
+     * writes {@link io.github.piotr_janczukowicz.json.OptionalNull} through {@link OptionalNullModule}; reads
      * {@link io.github.piotr_janczukowicz.json.ValueUnion} types through {@link ValueUnionModule}; reads and writes
      * {@link io.github.piotr_janczukowicz.json.EpochInstant} properties through it; and reads {@link Instant} values
      * with {@link FastInstantDeserializer}. Dates are written as text, not as timestamps, and a {@code double} or
@@ -49,6 +56,7 @@ public final class JsonMappers {
      */
     public static JsonMapper.Builder snakeCase() {
         return JsonMapper.builder()
+                .annotationIntrospector(new RequiredPrimitivesIntrospector())
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                 .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
@@ -95,5 +103,19 @@ public final class JsonMappers {
             modules.add(requireNonNull(toModule.apply(provider), "module"));
         }
         return Collections.unmodifiableList(modules);
+    }
+
+    /** A record declares a primitive for a property that is always sent and never {@code null}. */
+    private static final class RequiredPrimitivesIntrospector extends JacksonAnnotationIntrospector {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Boolean hasRequiredMarker(final MapperConfig<?> config, final AnnotatedMember member) {
+            return (member instanceof AnnotatedParameter && member.getRawType().isPrimitive())
+                    ? Boolean.TRUE
+                    : super.hasRequiredMarker(config, member);
+        }
     }
 }

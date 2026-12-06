@@ -37,6 +37,10 @@ import org.slf4j.LoggerFactory;
  * methods, drop sticky auth, and keep the policy header allowlist. HTTPS to HTTP is refused. When a redirect drops the
  * body, {@code Content-Type}, {@code Content-Length}, and {@code Content-Encoding} are dropped too.
  *
+ * <p>A redirect on the API origin to a path outside the API base path, such as a download link beside the API, is
+ * followed like a cross-origin hop: without the credentials and the extra headers, and only for a method that may leave
+ * the origin. A direct request or a pagination link outside the API base path is refused instead.
+ *
  * <p>Redirect failures report the request URI and the {@code Location} without user info, query, or fragment, because
  * they often carry signed tokens. Each followed hop is logged at debug level in that same form.
  */
@@ -124,7 +128,11 @@ final class RedirectExecutor {
             final HttpResponse response = hops.redirectView(last);
             if (hopCount >= hopLimit) {
                 throw errors.redirectFailure(
-                        response, "redirect hop limit exceeded", null, request.method(), safeUri(current.uri()));
+                        withoutLocation(response),
+                        "redirect hop limit exceeded",
+                        null,
+                        request.method(),
+                        safeUri(current.uri()));
             }
             final Hop hop = nextHop(current, response, origin, leftOrigin);
             logHop(response.statusCode(), hop.request().url(), hopCount + 1);
@@ -156,7 +164,11 @@ final class RedirectExecutor {
             final HttpRequest current, final HttpResponse response, final ParsedUrl nextUrl, final ParsedUrl origin) {
         if (current.url().isHttps() && !nextUrl.isHttps()) {
             throw errors.redirectFailure(
-                    response, "https to http redirect is not followed", null, current.method(), safeUri(current.uri()));
+                    withoutLocation(response),
+                    "https to http redirect is not followed",
+                    null,
+                    current.method(),
+                    safeUri(current.uri()));
         }
         final boolean isCrossOrigin = !origin.hasSameOrigin(nextUrl);
         final boolean leavesApiPath = !isCrossOrigin && origin.hasSameOrigin(apiBase) && !isUnderApiBase(nextUrl);
@@ -166,7 +178,7 @@ final class RedirectExecutor {
         if (!policy.crossOriginMethods().contains(current.method())) {
             final String reason = isCrossOrigin ? "cross-origin redirect" : "redirect outside the API base path";
             throw errors.redirectFailure(
-                    response,
+                    withoutLocation(response),
                     reason + " not followed for " + current.method(),
                     null,
                     current.method(),
@@ -193,13 +205,17 @@ final class RedirectExecutor {
             final ParsedUrl current, final HttpResponse response, final HttpMethod method) {
         final String location = response.header(LOCATION)
                 .orElseThrow(() -> errors.redirectFailure(
-                        response, "redirect response missing Location header", null, method, safeUri(current.toUri())));
+                        withoutLocation(response),
+                        "redirect response missing Location header",
+                        null,
+                        method,
+                        safeUri(current.toUri())));
         final ParsedUrl resolved = current.resolve(location);
         if (resolved == null) {
             // The parser's message would quote the Location, which can carry a signed token; the failure reports a
             // sanitised form instead.
             throw errors.redirectFailure(
-                    response,
+                    withoutLocation(response),
                     redirectFailureMessage(location),
                     safeLocation(location),
                     method,
@@ -216,7 +232,7 @@ final class RedirectExecutor {
                         && (status == HttpStatus.MOVED_PERMANENTLY.code() || status == HttpStatus.FOUND.code()));
         if (downgrades && !current.method().isBodyless()) {
             throw errors.redirectFailure(
-                    response,
+                    withoutLocation(response),
                     "HTTP " + status + " redirect of a " + current.method()
                             + " request is not followed because it would be sent as GET",
                     response.header(LOCATION)
@@ -249,6 +265,10 @@ final class RedirectExecutor {
         return uri.getHost() == null ? UNSUPPORTED_URI : URI.create(HttpUris.describeSafe(uri));
     }
 
+    private static HttpResponse withoutLocation(final HttpResponse response) {
+        return new HttpResponse(response.statusCode(), response.headers().without(LOCATION), response.body());
+    }
+
     private static String redirectFailureMessage(final String location) {
         return hasUnsupportedScheme(location) ? "redirect to unsupported scheme" : "redirect Location is malformed";
     }
@@ -277,7 +297,7 @@ final class RedirectExecutor {
         final HttpHeaders nextHeaders = keepsBody ? sent : sent.without(CONTENT_TYPE, BODY_HEADERS);
         // The identity belongs to the credentials, which a cross-origin hop does not carry.
         final String credentialId = leftOrigin ? null : current.credentialId();
-        return new HttpRequest(nextMethod, nextUrl, nextHeaders, nextBody, credentialId);
+        return new HttpRequest(nextMethod, nextUrl, nextHeaders, nextBody, credentialId, current.readOnly());
     }
 
     // The allowlist keeps credentials out. The media type and encoding of a body that goes along describe the entity,
@@ -287,7 +307,7 @@ final class RedirectExecutor {
         for (final Map.Entry<String, String> entry : headers.asMap().entrySet()) {
             final String name = entry.getKey().toLowerCase(Locale.ROOT);
             if (policy.crossOriginHeaderNames().contains(name)
-                    || keepsBody && (name.equals(ENTITY_TYPE) || name.equals(ENTITY_ENCODING))) {
+                    || (keepsBody && (name.equals(ENTITY_TYPE) || name.equals(ENTITY_ENCODING)))) {
                 kept = kept.with(entry.getKey(), entry.getValue());
             }
         }

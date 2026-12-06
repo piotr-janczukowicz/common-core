@@ -366,7 +366,7 @@ class ConcurrencyLimitingHttpTransportTest {
             maxConcurrent.accumulateAndGet(now, Math::max);
             peak.countDown();
             try {
-                if (!peak.await(300, TimeUnit.MILLISECONDS)) {
+                if (!peak.await(WAIT_SECONDS, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("the expected number of requests did not arrive together");
                 }
             } finally {

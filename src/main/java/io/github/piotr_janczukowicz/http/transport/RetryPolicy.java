@@ -20,6 +20,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
@@ -155,7 +156,7 @@ final class RetryPolicy {
         requireNonNull(response, RESPONSE);
         if (attempt >= attempts.maxServerErrorAttempts()
                 || retryable.retriedStatuses().isEmpty()
-                || isNotRetryableMethod(request.method())
+                || isNotRetryable(request)
                 || !retryable.retriedStatuses().contains(response.statusCode())) {
             return Optional.empty();
         }
@@ -182,7 +183,7 @@ final class RetryPolicy {
         if (attempt >= attempts.maxIoAttempts()
                 || !retryable.retryIoExceptions()
                 || isNeverRetried(failure)
-                || isNotRetryableMethod(request.method()) && !isConnectFailure(failure)) {
+                || (isNotRetryable(request) && !isConnectFailure(failure))) {
             return Optional.empty();
         }
         return Optional.of(withJitter(backoffForAttempt(attempt)));
@@ -205,7 +206,7 @@ final class RetryPolicy {
                 || failure instanceof UnknownHostException
                 || isTlsValidationFailure(failure)
                 || isOkHttpCancellation(failure)
-                || failure instanceof InterruptedIOException && !(failure instanceof SocketTimeoutException);
+                || (failure instanceof InterruptedIOException && !(failure instanceof SocketTimeoutException));
     }
 
     /**
@@ -357,13 +358,13 @@ final class RetryPolicy {
         final Duration retryAfter = positive(signal.retryAfter());
         final Instant resetAt = signal.resetAt();
         final Duration untilReset = resetAt == null ? null : untilReset(resetAt, response);
-        if (retryAfter == null && untilReset == null) {
-            return unnamedWait.apply(signal.bucket());
+        if (untilReset == null) {
+            return retryAfter == null ? unnamedWait.apply(signal.bucket()) : retryAfter;
         }
         if (retryAfter == null) {
             return untilReset;
         }
-        return untilReset != null && untilReset.compareTo(retryAfter) > 0 ? untilReset : retryAfter;
+        return untilReset.compareTo(retryAfter) > 0 ? untilReset : retryAfter;
     }
 
     private static @Nullable Duration positive(final @Nullable Duration delay) {
@@ -407,8 +408,9 @@ final class RetryPolicy {
         return failure instanceof ConnectException || failure instanceof NoRouteToHostException;
     }
 
-    private boolean isNotRetryableMethod(final HttpMethod method) {
-        return !retryable.retriedMethods().contains(method);
+    private boolean isNotRetryable(final HttpRequest request) {
+        final Set<HttpMethod> methods = retryable.retriedMethods();
+        return !methods.contains(request.method()) && !(request.readOnly() && methods.contains(HttpMethod.GET));
     }
 
     private Duration withJitter(final Duration base) {

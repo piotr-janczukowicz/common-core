@@ -206,9 +206,9 @@ class PresenceUnionModuleTest {
     @Test
     void readValue_shouldGiveTheFallback_whenTheUnionHasNoUnknown() {
         final Object found = MAPPER.readValue("""
-                {"path": "a.yml"}""", Sent.class);
+                {"path": "a.yml", "start_line": 3}""", Sent.class);
 
-        assertThat(found).isEqualTo(new ActionsLog("a.yml", 0));
+        assertThat(found).isEqualTo(new ActionsLog("a.yml", 3));
     }
 
     @Test

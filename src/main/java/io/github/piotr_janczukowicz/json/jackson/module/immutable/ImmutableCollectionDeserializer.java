@@ -9,11 +9,16 @@ import tools.jackson.databind.deser.std.DelegatingDeserializer;
 
 /**
  * Base for deserializers that make a Jackson-built collection immutable, but only when the requested type is one of the
- * given interface types.
+ * given types.
  *
  * <p>Jackson maps an interface such as {@code List} to a default implementation such as {@code ArrayList} before it
  * calls a deserializer modifier, so the declared type is only known once the deserializer is contextualized. When a
  * caller declared a concrete type such as {@code ArrayList}, the wrapped Jackson deserializer is used unchanged.
+ *
+ * <p>Jackson's deserializer for free-form values (declared {@code Object}) delegates JSON objects and arrays to the
+ * {@code Map} and {@code List} deserializers, contextualized with {@code Object} as the declared type. A subclass that
+ * lists {@code Object} among its requested types therefore also decodes every nested object or array of a free-form
+ * value.
  */
 abstract class ImmutableCollectionDeserializer extends DelegatingDeserializer {
 
@@ -25,8 +30,8 @@ abstract class ImmutableCollectionDeserializer extends DelegatingDeserializer {
     }
 
     /**
-     * Keeps this wrapper when the declared type is one of the requested interface types, otherwise unwraps to the
-     * contextualized Jackson deserializer.
+     * Keeps this wrapper when the declared type is one of the requested types, otherwise unwraps to the contextualized
+     * Jackson deserializer.
      *
      * @param context deserialization context holding the declared type
      * @param property property being deserialized, or {@code null} for a root value

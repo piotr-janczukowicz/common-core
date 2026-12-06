@@ -813,7 +813,8 @@ class ConditionalCachingHttpTransportTest {
     }
 
     private static HttpRequest get(final String url, final HttpHeaders headers, final String credentialId) {
-        return new HttpRequest(HttpMethod.GET, ParsedUrl.of(URI.create(url)), headers, HttpBody.absent(), credentialId);
+        return new HttpRequest(
+                HttpMethod.GET, ParsedUrl.of(URI.create(url)), headers, HttpBody.absent(), credentialId, false);
     }
 
     private static void fetch(final ConditionalCachingHttpTransport transport, final String... urls) throws Exception {
@@ -836,5 +837,21 @@ class ConditionalCachingHttpTransportTest {
 
     private static String text(final HttpResponse response) {
         return new String(response.requireBodyBytes(), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void execute_shouldKeepReadOnly_whenValidatorsAreAdded() throws Exception {
+        final ScriptedTransport delegate = ScriptedTransport.replying(cacheable(), response(304, null));
+        final ConditionalCachingHttpTransport transport = cached(delegate);
+        final HttpRequest readOnly =
+                new HttpRequest(HttpMethod.GET, ParsedUrl.of(URI.create(URL)), HttpHeaders.empty(), null, null, true);
+        transport.execute(readOnly);
+
+        transport.execute(readOnly);
+
+        assertSoftly(softly -> {
+            softly.assertThat(ifNoneMatch(delegate, 1)).isPresent();
+            softly.assertThat(delegate.request(1).readOnly()).isTrue();
+        });
     }
 }

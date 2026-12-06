@@ -40,6 +40,7 @@ public record RateLimitEvent(
         requireAtLeast(attempt, 0, "attempt");
     }
 
+    /** What the client did about a rate-limited response: waited, waited behind the gate, gave up, or failed fast. */
     public enum Type {
         WAIT,
         GATE_WAIT,

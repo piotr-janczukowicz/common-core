@@ -38,6 +38,25 @@ class VariablesTest {
     }
 
     @Test
+    void build_shouldKeepTheValue_whenItIsAValueUnion() {
+        final Variables variables = Variables.builder();
+
+        final Map<String, Object> built = variables
+                .value("one", new Setting.Text("a"))
+                .value("many", List.of(new Setting.IntegerValue(1)))
+                .clearable("cleared", OptionalNull.<Setting>ofNull())
+                .clearable("set", OptionalNull.<Setting>of(new Setting.Texts(List.of("b"))))
+                .build();
+
+        assertThat(built)
+                .containsExactly(
+                        entry("one", new Setting.Text("a")),
+                        entry("many", List.of(new Setting.IntegerValue(1))),
+                        entry("cleared", null),
+                        entry("set", new Setting.Texts(List.of("b"))));
+    }
+
+    @Test
     void build_shouldKeepTheJsonTypesInTheOrderOfTheCalls_whenEveryKindIsAdded() {
         final Variables variables = Variables.builder();
 
@@ -164,6 +183,36 @@ class VariablesTest {
         final Throwable thrown = catchThrowable(() -> variables.value("ids", ids));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ids");
+    }
+
+    @Test
+    void value_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.value("state", State.OPEN));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("state")
+                .hasMessageContaining("mapper");
+    }
+
+    @Test
+    void value_shouldRefuseAnEnum_whenAListHoldsOneAndNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.value("states", List.of(State.OPEN)));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("states");
+    }
+
+    @Test
+    void clearable_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+        final Variables variables = Variables.builder();
+
+        final Throwable thrown = catchThrowable(() -> variables.clearable("state", OptionalNull.of(State.OPEN)));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("state");
     }
 
     @Test

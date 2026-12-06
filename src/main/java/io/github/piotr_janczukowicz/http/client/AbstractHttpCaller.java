@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.HttpUpsertOutcome;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.HttpCall.AbsoluteUri;
+import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.json.JsonCodec;
@@ -585,8 +586,8 @@ public abstract class AbstractHttpCaller {
      * @throws IOException if the transport fails
      * @throws HttpException if the response is unsuccessful and its status is not in {@code byStatus}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code byStatus} has a 3xx status, which is followed before it reaches a
-     *     function
+     * @throws IllegalArgumentException if {@code byStatus} has a redirect status (301, 302, 303, 307, 308), which is
+     *     followed before it reaches a function
      */
     public <R> R fetchByStatus(
             final HttpCall call,
@@ -597,7 +598,7 @@ public abstract class AbstractHttpCaller {
         final Map<Integer, Function<HttpBodyDecoder, R>> byCode = new HashMap<>();
         requireNonNull(byStatus, "byStatus").forEach((status, mapper) -> {
             final int code = requireNonNull(status, "status").code();
-            if (code >= 300 && code < 400) {
+            if (RedirectExecutor.isRedirectStatus(code)) {
                 throw new IllegalArgumentException(
                         "byStatus cannot hold a redirect status, which is followed before it reaches a function: "
                                 + code);
@@ -648,9 +649,11 @@ public abstract class AbstractHttpCaller {
      * @param type target type
      * @param <T> result type
      * @return decoded value
+     * @throws JsonDecodeException if {@code type} is a list and the body is no JSON array, or the body is not valid
+     *     JSON for {@code type}
      */
     protected final <T> T decode(final HttpResponse response, final JsonType<T> type) {
-        return jsonCodec.decode(response.requireBodyBytes(), type);
+        return ListBodies.decode(jsonCodec, response.requireBodyBytes(), type);
     }
 
     /**
@@ -838,11 +841,12 @@ public abstract class AbstractHttpCaller {
     // Scheme, host, port and path without query, user info or fragment; a path call is resolved against the base URI,
     // as the client resolved it when it sent the call.
     private URI safeUri(final HttpCall call) {
-        if (call.target() instanceof AbsoluteUri(final URI uri)) {
-            return URI.create(HttpUris.describeSafe(uri));
-        }
-        final String path = ((HttpCall.Path) call.target()).path();
-        return URI.create(
-                ParsedUrl.of(executor.baseUri()).resolveApi(path, Map.of()).describeSafe());
+        return switch (call.target()) {
+            case AbsoluteUri(final URI uri) -> URI.create(HttpUris.describeSafe(uri));
+            case HttpCall.Path(final String path) ->
+                URI.create(ParsedUrl.of(executor.baseUri())
+                        .resolveApi(path, Map.of())
+                        .describeSafe());
+        };
     }
 }

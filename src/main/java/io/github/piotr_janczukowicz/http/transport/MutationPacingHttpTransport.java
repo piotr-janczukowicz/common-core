@@ -31,7 +31,7 @@ import org.slf4j.LoggerFactory;
  * the interval holds across threads that share this transport: a caller whose request is due too early waits, in
  * arrival order, and the lock is not held while the delegate runs, so a slow request does not delay the next start
  * beyond the interval. Requests with other methods (GET and HEAD by default) pass through at once and are not counted
- * as starts.
+ * as starts. So does a {@linkplain HttpRequest#readOnly() read-only} request, whatever its method.
  *
  * <p>Put this decorator above a {@link ConcurrencyLimitingHttpTransport} and below a retrying transport. The pause then
  * happens before a request slot is taken, and retries are paced too. The pause is not a retry, so it does not use up
@@ -39,7 +39,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The callers that wait for a start queue on the lock, so the pause of the last of N waiting callers is N intervals:
  * that queue is the pacing. Closing this transport makes every caller that has not started yet fail with a
- * {@link NonRetryableIOException}, so a close waits for at most the one pause that is already running.
+ * {@link NonRetryableIOException}: a caller in its pause fails when the pause ends, and the callers queued behind it
+ * fail at once. {@code close()} itself does not wait.
  *
  * <p>The default clock is monotonic, so a step of the system clock does not shorten or stretch the pacing. If an
  * injected clock moves backwards, the wait is still at most one interval. The waiting caller's interrupt flag is set
@@ -49,6 +50,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class MutationPacingHttpTransport implements HttpTransport {
 
+    /** The methods that change data on the server: POST, PUT, PATCH and DELETE. */
     public static final Set<HttpMethod> DEFAULT_MUTATION_METHODS =
             Set.of(HttpMethod.POST, HttpMethod.PATCH, HttpMethod.PUT, HttpMethod.DELETE);
 
@@ -164,7 +166,7 @@ public final class MutationPacingHttpTransport implements HttpTransport {
     }
 
     private void awaitStartIfPaced(final HttpRequest request) throws IOException {
-        if (methods.contains(request.method())) {
+        if (!request.readOnly() && methods.contains(request.method())) {
             awaitStart();
         }
     }

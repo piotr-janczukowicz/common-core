@@ -90,7 +90,7 @@ class HttpExceptionTest {
     }
 
     @Test
-    void deserialize_shouldResetHeaders() throws Exception {
+    void deserialize_shouldResetHeaders_whenTheExceptionIsDeserialized() throws Exception {
         final HttpException original =
                 new HttpException(400, "bad", "body", HttpHeaders.of("X-A", "b"), HttpMethod.GET, REQUEST_URI);
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();

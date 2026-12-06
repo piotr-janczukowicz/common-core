@@ -12,6 +12,7 @@ public class PaginationException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /** Creates the exception. */
     public PaginationException(final String message) {
         super(message);
     }

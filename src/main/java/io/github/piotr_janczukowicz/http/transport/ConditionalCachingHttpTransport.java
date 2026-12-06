@@ -322,7 +322,8 @@ public final class ConditionalCachingHttpTransport implements HttpTransport {
         final HttpHeaders headers = kept.header(LAST_MODIFIED)
                 .map(since -> withEtag.with(IF_MODIFIED_SINCE, since))
                 .orElse(withEtag);
-        return new HttpRequest(request.method(), request.url(), headers, request.body(), request.credentialId());
+        return new HttpRequest(
+                request.method(), request.url(), headers, request.body(), request.credentialId(), request.readOnly());
     }
 
     // The 304 overlays the kept headers, except the framing and representation headers (Content-Length, Content-Type,

@@ -25,7 +25,7 @@ public final class NumberUtils {
      *     range
      */
     public static OptionalInt parseInt(@Nullable final String value) {
-        final String text = asciiDecimalOrNull(value);
+        final String text = asciiDecimal(value);
         if (text == null) {
             return OptionalInt.empty();
         }
@@ -44,7 +44,7 @@ public final class NumberUtils {
      *     range
      */
     public static OptionalLong parseLong(@Nullable final String value) {
-        final String text = asciiDecimalOrNull(value);
+        final String text = asciiDecimal(value);
         if (text == null) {
             return OptionalLong.empty();
         }
@@ -55,7 +55,7 @@ public final class NumberUtils {
         }
     }
 
-    private static @Nullable String asciiDecimalOrNull(@Nullable final String value) {
+    private static @Nullable String asciiDecimal(@Nullable final String value) {
         if (value == null) {
             return null;
         }

@@ -9,6 +9,8 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
 class HttpClientConfigurationTest {
@@ -36,6 +38,26 @@ class HttpClientConfigurationTest {
             softly.assertThat(config.baseUri()).isEqualTo(URI.create("https://api.example.test/v3/"));
             softly.assertThat(config.defaultHeaders()).isSameAs(headers);
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://user:s3cret@api.example.test/v1/",
+                "https://api.example.test/v1/?token=s3cret",
+                "https://api.example.test/v1/#s3cret"
+            })
+    void constructor_shouldThrowWithoutTheSecret_whenBaseUriCarriesUserInfoQueryOrFragment(final String uri) {
+        final URI baseUri = URI.create(uri);
+        final HttpHeaders headers = HttpHeaders.empty();
+
+        final Throwable thrown = catchThrowable(() -> new HttpClientConfiguration(baseUri, headers));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("baseUri must not carry user info, a query or a fragment")
+                .message()
+                .doesNotContain("s3cret");
     }
 
     @Test

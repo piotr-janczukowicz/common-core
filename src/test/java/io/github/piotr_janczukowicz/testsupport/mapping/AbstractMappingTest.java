@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 @MappingTest
 public abstract class AbstractMappingTest {
 
-    private static final JsonMapper TREE = JsonMapper.builder().build();
+    private static final JsonMapper TREE = JsonMapper.shared();
 
     protected abstract JsonCodec codec();
 

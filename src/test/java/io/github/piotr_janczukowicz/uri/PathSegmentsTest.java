@@ -65,7 +65,7 @@ class PathSegmentsTest {
     }
 
     @Test
-    void append_shouldAppendUnreservedValuesUnchangedAndStringifyNumbers() {
+    void append_shouldAppendUnreservedValuesUnchangedAndStringifyNumbers_whenValuesAreAppended() {
         final StringBuilder path = new StringBuilder();
 
         PathSegments.append(path, "x", false, "Az09-._~");
@@ -135,7 +135,7 @@ class PathSegmentsTest {
     }
 
     @Test
-    void encode_shouldPercentEncodeSlashAndPercent() {
+    void encode_shouldPercentEncodeSlashAndPercent_whenTheValueHoldsThem() {
         assertThat(PathSegments.encode("a/b%c d")).isEqualTo("a%2Fb%25c%20d");
     }
 

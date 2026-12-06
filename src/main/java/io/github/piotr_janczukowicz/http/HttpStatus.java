@@ -2,6 +2,13 @@ package io.github.piotr_janczukowicz.http;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireBetween;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** The HTTP status codes that the library names; any other code is still a valid status. */
 public enum HttpStatus {
     OK(200),
     CREATED(201),
@@ -33,6 +40,8 @@ public enum HttpStatus {
 
     private static final int MIN_CODE = 100;
     private static final int MAX_CODE = 599;
+    private static final Map<Integer, HttpStatus> BY_CODE =
+            Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(HttpStatus::code, Function.identity()));
 
     private final int code;
 
@@ -67,6 +76,16 @@ public enum HttpStatus {
      */
     public static boolean isValid(final int statusCode) {
         return statusCode >= MIN_CODE && statusCode <= MAX_CODE;
+    }
+
+    /**
+     * The status that has {@code statusCode}.
+     *
+     * @param statusCode HTTP status code
+     * @return the status, or empty when the library names no status with that code
+     */
+    public static Optional<HttpStatus> of(final int statusCode) {
+        return Optional.ofNullable(BY_CODE.get(statusCode));
     }
 
     static int requireValid(final int statusCode) {

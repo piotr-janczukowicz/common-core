@@ -59,7 +59,7 @@ class PagesTest {
     }
 
     @Test
-    void itemSpliterator_shouldReportUnboundedSequentialCharacteristics() {
+    void itemSpliterator_shouldReportUnboundedSequentialCharacteristics_whenRead() {
         final Spliterator<String> spliterator =
                 Pages.items(page(List.of("a"), unused -> Optional.empty())).spliterator();
 
@@ -130,7 +130,7 @@ class PagesTest {
     }
 
     @Test
-    void pageSpliterator_shouldReportUnboundedSequentialCharacteristics() {
+    void pageSpliterator_shouldReportUnboundedSequentialCharacteristics_whenRead() {
         final Spliterator<TestPage> spliterator =
                 Pages.pages(page(List.of("a"), unused -> Optional.empty())).spliterator();
 
@@ -182,6 +182,22 @@ class PagesTest {
         final Throwable thrown = catchThrowable(() -> Pages.forEachPage(first, unused -> {}));
 
         assertThat(thrown).isInstanceOf(IOException.class).hasMessage("boom");
+    }
+
+    @Test
+    void forEachPage_shouldThrowNullPointerExceptionNamingTheConsumer_whenConsumerIsNull() {
+        final AtomicInteger loads = new AtomicInteger();
+        final TestPage first = page(List.of("a"), unused -> {
+            loads.incrementAndGet();
+            return Optional.empty();
+        });
+
+        final Throwable thrown = catchThrowable(() -> Pages.forEachPage(first, null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("consumer");
+            softly.assertThat(loads).hasValue(0);
+        });
     }
 
     @Test

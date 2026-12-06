@@ -12,6 +12,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
  */
 public final class RateLimitGateHeaders {
 
+    /** Value of the gate header on a response that the rate-limit gate answered without sending the request. */
     public static final String BLOCKED = "blocked";
 
     private RateLimitGateHeaders() {

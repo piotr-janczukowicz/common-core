@@ -14,7 +14,7 @@ class IntegralDoubleSerializerTest {
 
     private static final JsonCodec CODEC = JsonTestCodec.defaults();
 
-    private static final JsonMapper TREE = JsonMapper.builder().build();
+    private static final JsonMapper TREE = JsonMapper.shared();
 
     @Test
     void serialize_shouldWriteInteger_whenValueIsWhole() {

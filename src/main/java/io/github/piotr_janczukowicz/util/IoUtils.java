@@ -6,9 +6,11 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Stream helpers.
@@ -25,9 +27,13 @@ import java.util.List;
  *
  * <p>{@link #closeSuppressing(AutoCloseable, Throwable)} closes a resource while keeping the failure that caused the
  * cleanup.
+ *
+ * <p>{@link #uncheckedIo(IoSupplier)} runs code that throws {@link IOException} where only unchecked exceptions are
+ * allowed.
  */
 public final class IoUtils {
 
+    /** Most bytes that one buffer can hold. */
     public static final long MAX_BUFFER_BYTES = Integer.MAX_VALUE - 8L;
 
     private static final int BUFFER_SIZE = 8192;
@@ -152,9 +158,29 @@ public final class IoUtils {
         }
     }
 
-    @SuppressWarnings("PMD.CompareObjectsWithEquals") // A throwable cannot suppress itself; identity is the point.
+    /**
+     * Runs {@code action} and returns its result, for code that cannot throw {@link IOException}, such as a stream
+     * operation.
+     *
+     * @param action the action to run
+     * @param <T> type of the result
+     * @return what {@code action} returned, {@code null} included
+     * @throws NullPointerException if {@code action} is {@code null}
+     * @throws UncheckedIOException if {@code action} fails with {@link IOException}, which becomes its cause
+     */
+    public static <T extends @Nullable Object> T uncheckedIo(final IoSupplier<T> action) {
+        requireNonNull(action, "action");
+
+        try {
+            return action.get();
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // A throwable cannot suppress itself; Throwable does not override equals, so this is an identity check.
     private static void suppress(final Throwable failure, final Exception closeFailure) {
-        if (closeFailure != failure) {
+        if (!closeFailure.equals(failure)) {
             failure.addSuppressed(closeFailure);
         }
     }
@@ -260,5 +286,22 @@ public final class IoUtils {
             throw new BoundedReadLimitException(limit);
         }
         return Arrays.copyOf(buffer, (int) Math.min(limit, Math.max(total * 2L, BUFFER_SIZE)));
+    }
+
+    /**
+     * A supplier that may fail with {@link IOException}.
+     *
+     * @param <T> type of the result
+     */
+    @FunctionalInterface
+    public interface IoSupplier<T extends @Nullable Object> {
+
+        /**
+         * Returns the result.
+         *
+         * @return the result
+         * @throws IOException if reading or the transport fails
+         */
+        T get() throws IOException;
     }
 }

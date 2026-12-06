@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.http;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
+/** Checks of {@code User-Agent} header values. */
 public final class HttpUserAgents {
 
     private static final String USER_AGENT_PARAMETER = "userAgent";

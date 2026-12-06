@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.piotr_janczukowicz.http.Digests;
 import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.HttpStatus;
@@ -17,6 +16,7 @@ import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
+import io.github.piotr_janczukowicz.test.http.TestDigests;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -75,6 +75,35 @@ class AuthenticationProvidersTest {
     }
 
     @Test
+    void bearerOfAnIdentity_shouldKeepTheIdentity_whenTheTokenChanges() {
+        final AtomicReference<String> token = new AtomicReference<>("first");
+        final AuthenticationProvider auth = AuthenticationProviders.bearer("service-account", token::get);
+
+        final Authentication first = auth.authentication().orElseThrow();
+        token.set("second");
+        final Authentication second = auth.authentication().orElseThrow();
+
+        assertSoftly(softly -> {
+            softly.assertThat(first.headerValue()).isEqualTo("Bearer first");
+            softly.assertThat(second.headerValue()).isEqualTo("Bearer second");
+            softly.assertThat(second.identity()).isEqualTo(first.identity());
+            softly.assertThat(auth.toString()).contains("service-account").doesNotContain("second");
+        });
+    }
+
+    @Test
+    void bearerOfAnIdentity_shouldThrow_whenTheIdentityIsBlankOrTheSupplierIsNull() {
+        assertSoftly(softly -> {
+            softly.assertThat(catchThrowable(() -> AuthenticationProviders.bearer(" ", () -> "token")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("identity");
+            softly.assertThat(catchThrowable(() -> AuthenticationProviders.bearer("service", null)))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessageContaining("tokens");
+        });
+    }
+
+    @Test
     void authentication_shouldThrow_whenSupplierReturnsBlank() {
         final AuthenticationProvider auth = AuthenticationProviders.bearer(() -> "  ");
 
@@ -101,7 +130,7 @@ class AuthenticationProvidersTest {
                 AuthenticationProviders.bearer("abc").authentication().map(Authentication::identity);
 
         assertSoftly(softly -> {
-            softly.assertThat(identity).contains(Digests.keyedSha256Hex("abc"));
+            softly.assertThat(identity).contains(TestDigests.of("abc"));
             softly.assertThat(identity).isNotEqualTo(Optional.of(SHA256_OF_ABC));
         });
     }
