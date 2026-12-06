@@ -178,9 +178,9 @@ public final class IoUtils {
         }
     }
 
-    @SuppressWarnings("ReferenceEquality") // A throwable cannot suppress itself; identity is the point.
+    // A throwable cannot suppress itself; Throwable does not override equals, so this is an identity check.
     private static void suppress(final Throwable failure, final Exception closeFailure) {
-        if (closeFailure != failure) {
+        if (!closeFailure.equals(failure)) {
             failure.addSuppressed(closeFailure);
         }
     }
