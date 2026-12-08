@@ -19,6 +19,7 @@ import io.github.piotr_janczukowicz.graphql.GraphQLException;
 import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.http.ResponseTooLargeException;
 import io.github.piotr_janczukowicz.http.client.HttpException;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
 import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
@@ -771,7 +772,7 @@ public abstract class AbstractGraphQLClientTest<
         }
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("the response body is not valid JSON")
                 .hasCauseInstanceOf(JacksonException.class);
     }
@@ -788,7 +789,7 @@ public abstract class AbstractGraphQLClientTest<
         }
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("the response body is not valid JSON")
                 .hasCauseInstanceOf(JacksonException.class);
     }
@@ -804,7 +805,7 @@ public abstract class AbstractGraphQLClientTest<
             thrown = catchThrowable(() -> query(graphql));
         }
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("the response has no data");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessage("the response has no data");
     }
 
     @ParameterizedTest
@@ -959,7 +960,7 @@ public abstract class AbstractGraphQLClientTest<
 
         assertSoftly(softly -> {
             softly.assertThat(items).containsExactly("a");
-            softly.assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no end cursor");
+            softly.assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("no end cursor");
         });
     }
 
@@ -974,7 +975,7 @@ public abstract class AbstractGraphQLClientTest<
             thrown = catchThrowable(() -> paginate(graphql, Paging.first(1)).toList());
         }
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("is not a string");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("is not a string");
     }
 
     @Test

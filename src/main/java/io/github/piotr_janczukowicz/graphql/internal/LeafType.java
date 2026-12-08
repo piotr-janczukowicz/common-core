@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import io.github.piotr_janczukowicz.json.ValueUnion;
 import io.github.piotr_janczukowicz.json.jackson.module.immutable.ImmutableCollectionsModule;
 import io.github.piotr_janczukowicz.json.jackson.module.valueunion.ValueUnionModule;
+import io.github.piotr_janczukowicz.util.StringUtils;
 import java.math.BigInteger;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -47,11 +48,15 @@ public final class LeafType<T> {
 
     /** The leaf type of an arbitrary-size integer, as text. */
     public static final LeafType<BigInteger> BIG_INTEGER =
-            new LeafType<>("BigInteger", BigInteger.ZERO, node -> new BigInteger(node.asString()));
+            new LeafType<>("BigInteger", BigInteger.ZERO, LeafType::readBigInteger);
 
     /** The leaf type of a date and time with an offset, as ISO-8601 text. */
     public static final LeafType<OffsetDateTime> OFFSET_DATE_TIME = new LeafType<>(
             "OffsetDateTime", Instant.EPOCH.atOffset(ZoneOffset.UTC), node -> OffsetDateTime.parse(node.asString()));
+
+    // The longest number text read, the same bound Jackson puts on a JSON number; parsing a longer one costs time that
+    // grows with the square of its length.
+    private static final int MAX_NUMBER_CHARS = 1000;
 
     private static final JsonMapper MAPPER = JsonMapper.builder()
             .addModules(new ImmutableCollectionsModule(), new ValueUnionModule())
@@ -131,7 +136,8 @@ public final class LeafType<T> {
             return reader.apply(node);
         } catch (final DateTimeException | IllegalArgumentException | JacksonException failure) {
             final String text = node.isValueNode() ? node.asString() : node.toString();
-            throw new IllegalArgumentException("invalid " + label + " value: " + text, failure);
+            throw new IllegalArgumentException(
+                    "invalid " + label + " value: " + StringUtils.printable(text, MAX_NUMBER_CHARS), failure);
         }
     }
 
@@ -147,6 +153,14 @@ public final class LeafType<T> {
             throw new IllegalArgumentException("not a Boolean");
         }
         return node.asBoolean();
+    }
+
+    private static BigInteger readBigInteger(final JsonNode node) {
+        final String text = node.asString();
+        if (text.length() > MAX_NUMBER_CHARS) {
+            throw new IllegalArgumentException("longer than " + MAX_NUMBER_CHARS + " characters");
+        }
+        return new BigInteger(text);
     }
 
     private static double readDouble(final JsonNode node) {

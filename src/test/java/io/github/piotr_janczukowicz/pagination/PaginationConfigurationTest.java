@@ -13,8 +13,7 @@ class PaginationConfigurationTest {
         final PaginationConfiguration config = PaginationConfiguration.defaults();
 
         assertSoftly(softly -> {
-            softly.assertThat(config.maxPages()).isNull();
-            softly.assertThat(config.perPage()).isEqualTo(100);
+            softly.assertThat(config.maxPages()).isEqualTo(10_000);
             softly.assertThat(config.perPage()).isEqualTo(100);
         });
     }

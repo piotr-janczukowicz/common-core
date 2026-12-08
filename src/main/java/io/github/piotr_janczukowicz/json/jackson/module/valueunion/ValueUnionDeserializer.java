@@ -28,7 +28,7 @@ final class ValueUnionDeserializer extends StdDeserializer<Object> {
 
     // Jackson limits the digits of a number but not its exponent, and a value such as 1e999999999 would make a later
     // toPlainString or toBigInteger allocate gigabytes.
-    private static final int MAX_NUMBER_SCALE = 1000;
+    static final int MAX_NUMBER_SCALE = 1000;
 
     private final transient ValueUnion union;
     private final String unknownTokenMessage;

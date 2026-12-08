@@ -106,8 +106,9 @@ public final class JacksonJsonCodec implements JsonCodec {
 
     // Names the kind of failure and where it happened (the field path), but never the offending text: Jackson's own
     // message quotes the value it could not read, and the body may hold secrets. The cause keeps the full detail.
+    // A key in the path comes from the response body, so the path is made printable and bounded.
     private static JsonDecodeException decodeFailure(final String typeName, final JacksonException cause) {
-        final String path = safe(cause.getPathReference());
+        final String path = StringUtils.printable(cause.getPathReference(), MAX_PATH_LENGTH);
         final String where = path.isBlank() ? "" : " at " + path;
         return new JsonDecodeException(
                 "Cannot decode JSON as " + typeName + where + " ("
@@ -120,14 +121,6 @@ public final class JacksonJsonCodec implements JsonCodec {
     private static JsonDecodeException rejectedValue(final String typeName, final RuntimeException cause) {
         return new JsonDecodeException(
                 "Cannot decode JSON as " + typeName + " (" + cause.getClass().getSimpleName() + ")", cause);
-    }
-
-    // A key in the path comes from the response body, so it can hold line breaks and other control characters (log
-    // forging) and be very long: both are limited before the path goes into a message.
-    private static String safe(final String path) {
-        final String limited =
-                path.length() > MAX_PATH_LENGTH ? StringUtils.limited(path, MAX_PATH_LENGTH) + "..." : path;
-        return StringUtils.replaceControlCharacters(limited, '?');
     }
 
     // The type name is only built when the value is missing: it costs an allocation on every decode otherwise.

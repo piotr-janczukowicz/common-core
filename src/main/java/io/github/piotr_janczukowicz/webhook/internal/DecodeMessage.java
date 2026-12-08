@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.webhook.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.StringUtils;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,8 +23,8 @@ public final class DecodeMessage {
      *
      * @param eventName the value of the event header, or {@code null} when there was none
      * @param reason what is wrong with the body, without the body
-     * @return {@code Cannot decode webhook event '<name>': <reason>}, where the name has no control characters and is
-     *     at most 100 characters long
+     * @return {@code Cannot decode webhook event '<name>': <reason>}, where the name is printable and at most 100
+     *     characters long, followed by a truncation marker when it was cut
      * @throws NullPointerException if {@code reason} is {@code null}
      */
     public static String of(final @Nullable String eventName, final String reason) {
@@ -35,6 +36,6 @@ public final class DecodeMessage {
         if (eventName == null) {
             return "null";
         }
-        return PrintableText.of(PrintableText.limited(eventName, MAX_EVENT_NAME_CHARACTERS));
+        return StringUtils.printable(eventName, MAX_EVENT_NAME_CHARACTERS);
     }
 }

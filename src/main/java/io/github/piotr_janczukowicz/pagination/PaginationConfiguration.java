@@ -12,10 +12,10 @@ import org.jspecify.annotations.Nullable;
  * {@link #MAX_PER_PAGE}. {@code perPage} is the default sent when a list request omits an explicit size; it does not
  * cap an explicit {@code per_page} (the endpoint maximum does).
  *
- * <p><strong>No page cap by default.</strong> {@link #defaults()} leaves {@code maxPages} unset, so a walk that follows
- * every page continues until the server stops sending a next link. That is one request per page against any rate limit,
- * and collecting every item buffers all of them. For endpoints that can return very large lists configure a
- * {@code maxPages}; the walk then fails rather than truncating silently.
+ * <p>{@link #defaults()} caps a walk at {@link #DEFAULT_MAX_PAGES} pages, so a server that keeps sending new next links
+ * cannot keep a walk going forever. A walk that reaches the cap while another page is available fails rather than
+ * truncating silently. Lower the cap for endpoints that can return very large lists, or call
+ * {@link Builder#unlimitedPages()} to follow every next link.
  *
  * @param maxPages inclusive maximum HTTP pages per walk, or {@code null} for no cap
  * @param perPage default {@code per_page} when a request does not set one
@@ -24,6 +24,9 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
 
     /** Largest page size that a list accepts. */
     public static final int MAX_PER_PAGE = 100;
+
+    /** Most pages a walk of the {@link #defaults()} follows. */
+    public static final int DEFAULT_MAX_PAGES = 10_000;
 
     public PaginationConfiguration {
         if (maxPages != null) {
@@ -34,7 +37,7 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
     }
 
     /**
-     * Configuration with no page-follow cap and a default {@code per_page} of 100.
+     * Configuration with a cap of {@link #DEFAULT_MAX_PAGES} pages and a default {@code per_page} of 100.
      *
      * @return default configuration
      */
@@ -53,7 +56,7 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
 
     /** Collects the settings of a {@link PaginationConfiguration}. */
     public static final class Builder {
-        private @Nullable Integer maxPages;
+        private @Nullable Integer maxPages = DEFAULT_MAX_PAGES;
         private int perPage = 100;
 
         private Builder() {}

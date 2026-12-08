@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.json.JsonMapper;
 
 @UnitTest
@@ -109,6 +110,16 @@ class EpochInstantTest {
     void read_shouldRefuseAnOutOfRangeNumber_whenUnitIsMillisAndNumberIsHuge() {
         assertThat(readMillis("{\"at\":99999999999999999999999}")).isInstanceOf(DatabindException.class);
         assertThat(readMillis("{\"at\":1e400}")).isInstanceOf(DatabindException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e-50000000", "1e50000000", "1e-1001", "1e1001"})
+    void read_shouldRefuseTheNumberWithoutConverting_whenTheExponentIsOutOfRange(final String number) {
+        final Throwable thrown = readSeconds("{\"at\":" + number + "}");
+
+        assertThat(thrown)
+                .isInstanceOf(MismatchedInputException.class)
+                .hasMessageContaining("exponent is out of range");
     }
 
     @Test

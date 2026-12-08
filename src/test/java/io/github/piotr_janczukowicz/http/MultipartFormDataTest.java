@@ -182,22 +182,22 @@ class MultipartFormDataTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"text/plain\r\nX: y", "text/plain\n"})
-    void file_shouldThrow_whenContentTypeHasALineBreak(final String contentType) {
+    @ValueSource(strings = {"text/plain\r\nX: y", "text/plain\n", "text/plain\u0000", "text/plain\u007F"})
+    void file_shouldThrow_whenMediaTypeHoldsAControlCharacter(final String mediaType) {
         final MultipartFormData.Builder builder = MultipartFormData.builder();
 
-        final Throwable thrown = catchThrowable(() -> builder.file("f", "f.bin", contentType, new byte[0]));
+        final Throwable thrown = catchThrowable(() -> builder.file("f", "f.bin", mediaType, new byte[0]));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("line break");
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("control character");
     }
 
     @Test
-    void file_shouldThrow_whenContentTypeBlank() {
+    void file_shouldThrow_whenMediaTypeBlank() {
         final MultipartFormData.Builder builder = MultipartFormData.builder();
 
         final Throwable thrown = catchThrowable(() -> builder.file("f", "f.bin", " ", new byte[0]));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("contentType");
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mediaType");
     }
 
     private static Stream<String> invalidBoundaries() {

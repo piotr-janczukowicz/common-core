@@ -31,6 +31,6 @@ public record GraphQLError(
     public GraphQLError {
         requireNonNull(message, "message");
         path = ListUtils.copyOf(path, "path");
-        extensions = requireNonNull(MapUtils.<String, @Nullable Object>deepCopy(extensions), "extensions");
+        extensions = MapUtils.deepCopyOf(extensions, "extensions");
     }
 }

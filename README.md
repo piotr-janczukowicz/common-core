@@ -59,7 +59,7 @@ JDK and the [JSpecify](https://jspecify.dev) nullness annotations.
 | Class | What it does |
 |---|---|
 | [`ValidationUtils`](src/main/java/io/github/piotr_janczukowicz/util/ValidationUtils.java) | `require*` checks for arguments and configuration: not null, not blank, positive, at least, at most, between, non-empty, size, unique items, no blank or null elements, length, pattern, path safety (`requireSafePath`, `requireFilePath`), and group checks such as exactly one. Each returns the value so you can assign it |
-| [`ListUtils`](src/main/java/io/github/piotr_janczukowicz/util/ListUtils.java), [`SetUtils`](src/main/java/io/github/piotr_janczukowicz/util/SetUtils.java), [`MapUtils`](src/main/java/io/github/piotr_janczukowicz/util/MapUtils.java) | Unmodifiable copies: `copyOf` for a required collection, `copy` to keep an absent one absent, `copyNonNull` to turn it into an empty one, and `orEmpty` to do that without copying |
+| [`ListUtils`](src/main/java/io/github/piotr_janczukowicz/util/ListUtils.java), [`SetUtils`](src/main/java/io/github/piotr_janczukowicz/util/SetUtils.java), [`MapUtils`](src/main/java/io/github/piotr_janczukowicz/util/MapUtils.java) | Unmodifiable copies: `copyOf` for a required collection, `copy` to keep an absent one absent, `copyOrEmpty` to turn it into an empty one, and `orEmpty` to do that without copying |
 | [`StringUtils`](src/main/java/io/github/piotr_janczukowicz/util/StringUtils.java) | `isBlank`, `isNotBlank` and `stripToNull`, with the semantics of Apache Commons Lang 3 and no dependency on it |
 | [`EnumUtils`](src/main/java/io/github/piotr_janczukowicz/util/EnumUtils.java) | `ValueIndex`: an immutable lookup of enum constants by the string a protocol uses, with an `Optional`, a default, or `require`, which fails with `Unknown <label>: <value>` for an unknown value |
 | [`IoUtils`](src/main/java/io/github/piotr_janczukowicz/util/IoUtils.java) | `readAllBounded` and `copyAtMost` stop with `BoundedReadLimitException` instead of reading past a limit |
@@ -295,6 +295,10 @@ A 2xx answer becomes an `HttpResponse` or a decoded value. Any other status beco
 also has `fetchOptional`, `find` (an HTTP 404 gives empty), `findOptional` and `fetchExcept` for answers that may be
 absent, `fetchWithResponse` for the response headers next to the value (an `ETag`, say), `fetchByStatus`, `exists`,
 `stream`, `download`, `location` and `findLocation`, and `multipart` to build a call.
+
+Two limits are off by default, because no single value fits every body: the transport has no overall deadline per call
+(`callTimeout`), and `download(call, target)` accepts a body of any size. Against a server you do not trust, set
+`callTimeout` and use `download(call, target, maxBytes)`.
 
 A client can be shared between threads when its transport, authentication provider and observers are.
 

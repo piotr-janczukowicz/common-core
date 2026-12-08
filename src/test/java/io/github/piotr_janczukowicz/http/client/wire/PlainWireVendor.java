@@ -117,7 +117,7 @@ final class PlainWireVendor implements WireVendor<PlainWireVendor.PlainClient> {
                 : error.body().message();
         return new HttpException(
                 response.statusCode(),
-                HttpErrorBodies.scrubbed(HttpErrorBodies.truncated(message)),
+                HttpErrorBodies.truncated(message),
                 error.rawBody(),
                 response.headers(),
                 method,

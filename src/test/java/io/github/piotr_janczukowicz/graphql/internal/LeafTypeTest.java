@@ -103,6 +103,27 @@ class LeafTypeTest {
     }
 
     @Test
+    void bigInteger_shouldRefuseTheValue_whenItIsLongerThanAThousandCharacters() {
+        final JsonNode node = MAPPER.readTree("\"" + "9".repeat(1001) + "\"");
+
+        final Throwable thrown = catchThrowable(() -> LeafType.BIG_INTEGER.read(node));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("invalid BigInteger value")
+                .hasMessageEndingWith("... [truncated]");
+    }
+
+    @Test
+    void bigInteger_shouldParseTheValue_whenItIsAThousandCharacters() {
+        final JsonNode node = MAPPER.readTree("\"" + "9".repeat(1000) + "\"");
+
+        final BigInteger number = LeafType.BIG_INTEGER.read(node);
+
+        assertThat(number.toString()).hasSize(1000);
+    }
+
+    @Test
     void offsetDateTime_shouldKeepTheOffset_whenTheValueHasAnOffset() {
         final OffsetDateTime time = LeafType.OFFSET_DATE_TIME.read(MAPPER.readTree("\"2024-05-01T10:15:30+02:00\""));
 

@@ -195,4 +195,79 @@ class StringUtilsTest {
         assertThat(noText).isInstanceOf(NullPointerException.class).hasMessageContaining("text");
         assertThat(noLimit).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxChars");
     }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\u0000", "\n", "\u001B", "\u007F", "\u0085", "\u009F", "\u200B", "\u200F", "\u2028", "\u2029",
+                "\u202A", "\u202E", "\u2060", "\u2066", "\u2069", "\uFEFF"
+            })
+    void printable_shouldReplaceTheCharacterWithASpace_whenItCouldForgeALogLineOrReorderText(final String character) {
+        final String text = "a" + character + "b";
+
+        final String printable = StringUtils.printable(text, 10);
+
+        assertThat(printable).isEqualTo("a b");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"\u00A0", "\u2003", "\u200A", "\u2010", "\u202F", "\u205F", "\u206A", "\uFEFE", "\uD83D\uDE00"})
+    void printable_shouldKeepTheText_whenItHoldsOnlyPrintableCharacters(final String character) {
+        final String text = "a" + character + "b";
+
+        final String printable = StringUtils.printable(text, 10);
+
+        assertThat(printable).isSameAs(text);
+    }
+
+    @Test
+    void printable_shouldKeepTheText_whenItIsExactlyAsLongAsTheLimit() {
+        final String printable = StringUtils.printable("abc", 3);
+
+        assertThat(printable).isEqualTo("abc");
+    }
+
+    @Test
+    void printable_shouldCutTheTextAndAppendTheMarker_whenItIsLonger() {
+        final String printable = StringUtils.printable("abcdef", 3);
+
+        assertThat(printable).isEqualTo("abc... [truncated]");
+    }
+
+    @Test
+    void printable_shouldDropTheWholePair_whenTheCutIsInsideASurrogatePair() {
+        final String printable = StringUtils.printable("ab\uD83D\uDE00cd", 3);
+
+        assertThat(printable).isEqualTo("ab... [truncated]");
+    }
+
+    @Test
+    void printable_shouldReplaceAndCut_whenTextHoldsControlCharactersAndIsLonger() {
+        final String printable = StringUtils.printable("a\nb\u202Ecdef", 5);
+
+        assertThat(printable).isEqualTo("a b c... [truncated]");
+    }
+
+    @Test
+    void printable_shouldCutTheText_whenTheControlCharacterIsPastTheLimit() {
+        final String printable = StringUtils.printable("abcdef\n", 3);
+
+        assertThat(printable).isEqualTo("abc... [truncated]");
+    }
+
+    @Test
+    void printable_shouldThrowNullPointerException_whenTextIsNull() {
+        final Throwable thrown = catchThrowable(() -> StringUtils.printable(null, 3));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("text");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void printable_shouldThrowIllegalArgumentException_whenMaxCharsIsNotPositive(final int maxChars) {
+        final Throwable thrown = catchThrowable(() -> StringUtils.printable("abc", maxChars));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxChars");
+    }
 }

@@ -1,6 +1,5 @@
 package io.github.piotr_janczukowicz.http.transport;
 
-import static io.github.piotr_janczukowicz.util.ConcurrencyUtils.sleepInterruptibly;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
@@ -9,6 +8,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
 import io.github.piotr_janczukowicz.testsupport.MutableClock;
@@ -409,15 +409,14 @@ class MutationPacingHttpTransportTest {
     }
 
     private static MutationPacingHttpTransport paced(
-            final HttpTransport delegate, final Clock clock, final MutationPacingHttpTransport.Sleeper sleeper) {
+            final HttpTransport delegate, final Clock clock, final Sleeper sleeper) {
         return new MutationPacingHttpTransport(
                 delegate, INTERVAL, MutationPacingHttpTransport.DEFAULT_MUTATION_METHODS, clock, sleeper);
     }
 
-    private static MutationPacingHttpTransport.Sleeper interruptingSleeper() {
+    private static Sleeper interruptingSleeper() {
         return duration -> {
-            Thread.currentThread().interrupt();
-            sleepInterruptibly(duration, "test");
+            throw new InterruptedException("test");
         };
     }
 
@@ -449,7 +448,7 @@ class MutationPacingHttpTransportTest {
         void run() throws IOException;
     }
 
-    private static final class RecordingSleeper implements MutationPacingHttpTransport.Sleeper {
+    private static final class RecordingSleeper implements Sleeper {
 
         private final MutableClock clock;
         private final List<Duration> sleeps = Collections.synchronizedList(new ArrayList<>());

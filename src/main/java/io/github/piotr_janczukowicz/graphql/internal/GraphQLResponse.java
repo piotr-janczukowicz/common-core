@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
 import io.github.piotr_janczukowicz.http.client.internal.GraphQLErrors;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import java.util.List;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -23,13 +24,13 @@ final class GraphQLResponse {
      *
      * @param body the JSON body
      * @return the response
-     * @throws IllegalStateException when the body is not valid JSON; the cause is the parse failure
+     * @throws JsonDecodeException when the body is not valid JSON; the cause is the parse failure
      */
     static GraphQLResponse read(final byte[] body) {
         try {
             return new GraphQLResponse(JsonMapper.shared().readTree(requireNonNull(body, "body")));
         } catch (final JacksonException failure) {
-            throw new IllegalStateException("the response body is not valid JSON", failure);
+            throw new JsonDecodeException("the response body is not valid JSON", failure);
         }
     }
 
@@ -49,12 +50,12 @@ final class GraphQLResponse {
      * Returns the {@code data} object.
      *
      * @return the data
-     * @throws IllegalStateException when the response has no data
+     * @throws JsonDecodeException when the response has no data
      */
     JsonNode requireData() {
         final JsonNode data = root.get("data");
         if (data == null || data.isNull()) {
-            throw new IllegalStateException("the response has no data");
+            throw new JsonDecodeException("the response has no data");
         }
         return data;
     }

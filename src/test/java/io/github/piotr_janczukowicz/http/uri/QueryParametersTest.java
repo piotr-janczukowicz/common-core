@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -31,23 +34,45 @@ class QueryParametersTest {
     }
 
     @Test
-    void value_shouldThrow_whenTheTypeIsNotAccepted() {
+    void value_shouldRefuseAnEnum_whenNoToValueIsGiven() {
         final QueryParameters parameters = QueryParameters.builder();
 
         final Throwable thrown = catchThrowable(() -> parameters.value("order_by", Order.CREATED));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("order_by");
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter order_by")
+                .hasMessageContaining("toValue");
     }
 
     @Test
-    void value_shouldAddTheText_whenTheTypeIsNumberBooleanTemporalOrCharSequence() {
+    void value_shouldThrow_whenTheTypeIsNotAScalar() {
+        final QueryParameters parameters = QueryParameters.builder();
+        final LocalDateTime value = LocalDateTime.parse("2026-01-02T03:04:05");
+
+        final Throwable thrown = catchThrowable(() -> parameters.value("since", value));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter since")
+                .hasMessageContaining("unsupported type");
+    }
+
+    @Test
+    void value_shouldAddTheText_whenTheValueIsAScalar() {
         final Map<String, String> query = QueryParameters.builder()
                 .value("a", 1L)
                 .value("b", new StringBuilder("x"))
-                .value("c", java.time.LocalDate.parse("2026-01-02"))
+                .value("c", LocalDate.parse("2026-01-02"))
+                .value("d", OffsetDateTime.parse("2026-01-02T03:04:05+02:00"))
                 .build();
 
-        assertThat(query).containsExactly(Map.entry("a", "1"), Map.entry("b", "x"), Map.entry("c", "2026-01-02"));
+        assertThat(query)
+                .containsExactly(
+                        Map.entry("a", "1"),
+                        Map.entry("b", "x"),
+                        Map.entry("c", "2026-01-02"),
+                        Map.entry("d", "2026-01-02T03:04:05+02:00"));
     }
 
     @Test
@@ -166,6 +191,32 @@ class QueryParametersTest {
     }
 
     @Test
+    void list_shouldRefuseAnEnum_whenNoToValueIsGiven() {
+        final List<Order> values = List.of(Order.CREATED);
+        final QueryParameters parameters = QueryParameters.builder();
+
+        final Throwable thrown = catchThrowable(() -> parameters.list("order", values));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter order")
+                .hasMessageContaining("toValue");
+    }
+
+    @Test
+    void list_shouldThrow_whenAnItemIsNotAScalar() {
+        final List<Object> values = List.of(List.of("a"));
+        final QueryParameters parameters = QueryParameters.builder();
+
+        final Throwable thrown = catchThrowable(() -> parameters.list("labels", values));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter labels")
+                .hasMessageContaining("unsupported type");
+    }
+
+    @Test
     void wire_shouldRejectANullWireValue_whenTheFunctionReturnsNull() {
         final QueryParameters parameters = QueryParameters.builder();
 
@@ -195,15 +246,28 @@ class QueryParametersTest {
     }
 
     @Test
-    void map_shouldLeaveOutAnEntryWithANullValue_whenTheMapHoldsOne() {
+    void map_shouldRejectANullValue_whenTheMapHoldsOne() {
         final Map<String, Object> values = new LinkedHashMap<>();
         values.put("a", 1);
         values.put("b", null);
         final QueryParameters parameters = QueryParameters.builder();
 
-        final Map<String, String> query = parameters.map("attrs", values).build();
+        final Throwable thrown = catchThrowable(() -> parameters.map("attrs", values));
 
-        assertThat(query).containsExactly(Map.entry("attrs[a]", "1"));
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("query parameter attrs");
+    }
+
+    @Test
+    void map_shouldRefuseAnEnum_whenAValueIsOne() {
+        final Map<String, Object> values = Map.of("a", Order.CREATED);
+        final QueryParameters parameters = QueryParameters.builder();
+
+        final Throwable thrown = catchThrowable(() -> parameters.map("attrs", values));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter attrs")
+                .hasMessageContaining("enum constant");
     }
 
     @Test
@@ -297,36 +361,36 @@ class QueryParametersTest {
     }
 
     @Test
-    void repeated_shouldSkipNullItems_whenTheListHoldsThem() {
+    void repeated_shouldRejectANullItem_whenTheListHoldsOne() {
         final List<Long> values = Arrays.asList(1L, null, 2L);
         final QueryParameters parameters = QueryParameters.builder();
 
-        final Map<String, List<String>> query =
-                parameters.repeated("ids", values).buildValues();
+        final Throwable thrown = catchThrowable(() -> parameters.repeated("ids", values));
 
-        assertThat(query).containsExactly(Map.entry("ids", List.of("1", "2")));
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("query parameter ids");
     }
 
     @Test
-    void repeated_shouldLeaveOutTheParameter_whenEveryItemIsNull() {
-        final List<String> values = Arrays.asList(null, null);
+    void repeated_shouldRefuseAnEnum_whenNoToValueIsGiven() {
+        final List<Order> values = List.of(Order.CREATED);
         final QueryParameters parameters = QueryParameters.builder();
 
-        final Map<String, List<String>> query =
-                parameters.repeated("ids", values).buildValues();
+        final Throwable thrown = catchThrowable(() -> parameters.repeated("order", values));
 
-        assertThat(query).isEmpty();
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("query parameter order")
+                .hasMessageContaining("toValue");
     }
 
     @Test
-    void wireRepeated_shouldSkipNullItems_whenTheListHoldsThem() {
+    void wireRepeated_shouldRejectANullItem_whenTheListHoldsOne() {
         final List<Order> values = Arrays.asList(null, Order.CREATED);
         final QueryParameters parameters = QueryParameters.builder();
 
-        final Map<String, List<String>> query =
-                parameters.repeated("order", values, Order::value).buildValues();
+        final Throwable thrown = catchThrowable(() -> parameters.repeated("order", values, Order::value));
 
-        assertThat(query).containsExactly(Map.entry("order", List.of("created_at")));
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("query parameter order");
     }
 
     @Test

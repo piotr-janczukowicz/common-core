@@ -172,7 +172,7 @@ class ConcurrencyLimitingHttpTransportTest {
     }
 
     @Test
-    void execute_shouldThrowInterruptedFailureAndKeepSlot_whenInterruptedWhileWaiting() throws Exception {
+    void execute_shouldThrowInterruptedIoAndKeepSlot_whenInterruptedWhileWaiting() throws Exception {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         try (ScriptedHttpServer server = new ScriptedHttpServer((call, exchange) -> {
@@ -202,8 +202,8 @@ class ConcurrencyLimitingHttpTransportTest {
 
                 assertSoftly(softly -> {
                     softly.assertThat((Throwable) outcome.getFirst())
-                            .isInstanceOf(NonRetryableIOException.class)
-                            .hasCauseInstanceOf(InterruptedIOException.class);
+                            .isExactlyInstanceOf(InterruptedIOException.class)
+                            .hasCauseInstanceOf(InterruptedException.class);
                     softly.assertThat(outcome.get(1)).isEqualTo(true);
                     softly.assertThat(server.calls()).isEqualTo(2);
                     softly.assertThat(after.statusCode()).isEqualTo(200);

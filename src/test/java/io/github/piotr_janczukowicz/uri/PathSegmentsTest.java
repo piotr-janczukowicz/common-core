@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.stream.Stream;
 import okhttp3.HttpUrl;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,29 @@ class PathSegmentsTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("{username}")
                 .hasMessageContaining("URI");
+    }
+
+    @Test
+    void append_shouldThrow_whenValueIsAnEnum() {
+        final Thread.State state = Thread.State.NEW;
+
+        final Throwable thrown = catchThrowable(() -> appended("state", false, state));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("path value for {state}")
+                .hasMessageContaining("toValue");
+    }
+
+    @Test
+    void append_shouldAppendTheText_whenValueIsABooleanOrADate() {
+        final StringBuilder path = new StringBuilder();
+        final LocalDate date = LocalDate.of(2026, 1, 2);
+
+        PathSegments.append(path, "x", false, true);
+        PathSegments.append(path, "y", false, date);
+
+        assertThat(path).hasToString("/true/2026-01-02");
     }
 
     @ParameterizedTest

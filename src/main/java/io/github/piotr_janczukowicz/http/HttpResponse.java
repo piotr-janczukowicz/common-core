@@ -7,12 +7,14 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.RETRY_AFTER;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.util.DateTimeUtils;
+import io.github.piotr_janczukowicz.util.NumberUtils;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -170,18 +172,18 @@ public record HttpResponse(int statusCode, HttpHeaders headers, HttpBody body) {
     }
 
     private static Optional<Duration> parseRetryAfter(final String value, final Supplier<Instant> now) {
-        try {
-            return Optional.of(Duration.ofSeconds(Long.parseLong(value)));
-        } catch (final NumberFormatException unused) {
-            final Optional<Duration> delay =
-                    DateTimeUtils.parseRfc1123(value).map(until -> Duration.between(now.get(), until));
-            if (delay.isEmpty()) {
-                LOG.atDebug()
-                        .setMessage("Ignoring Retry-After value that is neither seconds nor an HTTP-date ({} chars)")
-                        .addArgument(value.length())
-                        .log();
-            }
-            return delay;
+        final OptionalLong seconds = NumberUtils.parseLong(value);
+        if (seconds.isPresent()) {
+            return Optional.of(Duration.ofSeconds(seconds.getAsLong()));
         }
+        final Optional<Duration> delay =
+                DateTimeUtils.parseRfc1123(value).map(until -> Duration.between(now.get(), until));
+        if (delay.isEmpty()) {
+            LOG.atDebug()
+                    .setMessage("Ignoring Retry-After value that is neither seconds nor an HTTP-date ({} chars)")
+                    .addArgument(value.length())
+                    .log();
+        }
+        return delay;
     }
 }

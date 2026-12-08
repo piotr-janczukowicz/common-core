@@ -1,4 +1,4 @@
-package io.github.piotr_janczukowicz.webhook.internal;
+package io.github.piotr_janczukowicz.util.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;

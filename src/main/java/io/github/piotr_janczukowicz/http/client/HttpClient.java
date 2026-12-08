@@ -22,6 +22,8 @@ import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.http.transport.RateLimitGateHeaders;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
+import io.github.piotr_janczukowicz.util.IoUtils;
+import io.github.piotr_janczukowicz.util.SetUtils;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -134,15 +136,13 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             final HttpCall call, final Set<Integer> expectedStatuses, final boolean followRedirects)
             throws IOException {
         requireNonNull(call, CALL);
-        requireNonNull(expectedStatuses, "expectedStatuses")
-                .forEach(status -> requireNonNull(status, "expectedStatuses element"));
-        final Set<Integer> allowed = Set.copyOf(expectedStatuses);
+        final Set<Integer> allowed = SetUtils.copyOf(expectedStatuses, "expectedStatuses");
         final Exchange exchange = exchange(call, followRedirects);
         if (exchange.response().isSuccessful()
                 || allowed.contains(exchange.response().statusCode())) {
             return exchange.response();
         }
-        throw errorMapper.map(call.method(), exchange.response(), exchange.uri());
+        throw failure(call, exchange.response(), exchange.uri(), exchange.isSanitized());
     }
 
     @Override
@@ -165,7 +165,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
                 responseHeadersObserver.accept(response.headers());
             }
             if (!response.isSuccessful()) {
-                throw errorMapper.map(call.method(), response.bufferedResponse(), exchange.uri());
+                throw streamFailure(call, response, exchange);
             }
             handled = new Handled<>(handler.handle(response));
             return handled.result();
@@ -269,6 +269,24 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         return redirectExecutor.execute(renewed, redirectPolicy.maxHops(), follow);
     }
 
+    // A response from another origin than the one the call was sent to keeps only its status and headers: its body may
+    // echo request material, such as the signed query of a redirect target, that must not reach a message or a log.
+    private RuntimeException failure(
+            final HttpCall call, final HttpResponse response, final URI uri, final boolean isSanitized) {
+        final HttpResponse kept =
+                isSanitized ? new HttpResponse(response.statusCode(), response.headers(), null) : response;
+        return errorMapper.map(call.method(), kept, uri);
+    }
+
+    // The body of a response from another origin is never read, as it would be dropped anyway.
+    private RuntimeException streamFailure(
+            final HttpCall call, final HttpStreamResponse response, final StreamExchange exchange) throws IOException {
+        final HttpResponse failed = exchange.isSanitized()
+                ? new HttpResponse(response.statusCode(), response.headers(), null)
+                : response.bufferedResponse();
+        return failure(call, failed, exchange.uri(), exchange.isSanitized());
+    }
+
     // The 401 is answered by renewing the credentials. When that fails, for example while a token fetch is in its
     // backoff, the failure is the cause the caller needs to see, and the rejection that led to it stays attached to it.
     private HttpRequest renewedRequest(final HttpCall call, final HttpResponse rejected, final URI uri)
@@ -287,11 +305,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
         try {
             isFinal = isFinal(call, first.response().statusCode(), first.isSanitized(), sent);
         } catch (final RuntimeException failure) {
-            try {
-                first.response().close();
-            } catch (final IOException closeFailure) {
-                failure.addSuppressed(closeFailure);
-            }
+            IoUtils.closeSuppressing(first.response(), failure);
             throw failure;
         }
         if (isFinal) {
@@ -450,10 +464,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
 
     private ParsedUrl resolveAbsoluteUrl(final HttpCall call, final URI uri) {
         final Map<String, List<String>> query = call.query();
-        final ParsedUrl parsed = ParsedUrl.parse(uri);
-        if (parsed == null && !query.isEmpty()) {
-            throw new IllegalArgumentException("uri must be an absolute HTTP(S) URL");
-        }
+        final ParsedUrl parsed = query.isEmpty() ? ParsedUrl.parse(uri) : ParsedUrl.of(uri, "uri");
         return httpOriginGuard.requireTarget(call.method(), uri, parsed).withQueryValues(query);
     }
 
@@ -586,9 +597,11 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
             if (credentialHeaders != null) {
                 credentialNames.addAll(credentialHeaders);
             }
-            if (redirectPolicy.crossOriginHeaderNames().contains(credentialHeader.toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException("redirectPolicy must not let " + credentialHeader
-                        + ", the header of the credentials, leave the origin on a redirect");
+            for (final String credentialName : credentialNames) {
+                if (redirectPolicy.crossOriginHeaderNames().contains(credentialName)) {
+                    throw new IllegalArgumentException("redirectPolicy must not let " + credentialName
+                            + ", a header of the credentials, leave the origin on a redirect");
+                }
             }
             return new Settings(
                     transport,

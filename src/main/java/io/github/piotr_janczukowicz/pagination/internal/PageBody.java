@@ -1,7 +1,5 @@
 package io.github.piotr_janczukowicz.pagination.internal;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
 import io.github.piotr_janczukowicz.util.ListUtils;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -21,7 +19,7 @@ public record PageBody<T, D>(
         @Nullable D detail) {
 
     public PageBody {
-        items = ListUtils.copyOf(requireNonNull(items, "items"), "items");
+        items = ListUtils.copyOf(items, "items");
     }
 
     /**

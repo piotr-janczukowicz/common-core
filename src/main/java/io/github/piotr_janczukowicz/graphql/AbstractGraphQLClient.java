@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -91,8 +92,9 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * @throws NullPointerException if {@code selection} is {@code null}
      * @throws IOException when the request fails
      * @throws IllegalArgumentException when the selection reads no field
-     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data, or the
-     *     selection selects one field twice with different arguments
+     * @throws io.github.piotr_janczukowicz.json.JsonDecodeException when the response body is not valid JSON, or the
+     *     response has no data, or a field is missing or has the wrong shape
+     * @throws IllegalStateException when the selection selects one field twice with different arguments
      * @throws GraphQLException when the response has errors, even with partial data
      * @throws io.github.piotr_janczukowicz.http.client.HttpException when the endpoint answers with a status that is
      *     not successful
@@ -113,8 +115,9 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * @throws NullPointerException if {@code selection} is {@code null}
      * @throws IOException when the request fails
      * @throws IllegalArgumentException when the selection reads no field
-     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data, or the
-     *     selection selects one field twice with different arguments
+     * @throws io.github.piotr_janczukowicz.json.JsonDecodeException when the response body is not valid JSON, or the
+     *     response has no data, or a field is missing or has the wrong shape
+     * @throws IllegalStateException when the selection selects one field twice with different arguments
      * @throws GraphQLException when the response has errors, even with partial data
      * @throws io.github.piotr_janczukowicz.http.client.HttpException when the endpoint answers with a status that is
      *     not successful
@@ -138,10 +141,11 @@ public abstract class AbstractGraphQLClient<Q, M> {
      * <p>Reading more pages than the client's {@code maxPages} fails with
      * {@link io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException}; a repeating cursor fails with
      * {@link io.github.piotr_janczukowicz.pagination.PaginationLoopException}; a page that says more follows but has no
-     * end cursor fails with {@link IllegalStateException}. These checks run when the next page is requested, so they
-     * never hide the items already read. A failed request surfaces as {@link java.io.UncheckedIOException}, and a
-     * response with errors as {@link GraphQLException}; a response body that is not valid JSON or has no data fails
-     * with {@link IllegalStateException}. A non-successful status of the endpoint fails as
+     * end cursor fails with {@link io.github.piotr_janczukowicz.json.JsonDecodeException}. These checks run when the
+     * next page is requested, so they never hide the items already read. A failed request surfaces as
+     * {@link java.io.UncheckedIOException}, and a response with errors as {@link GraphQLException}; a response body
+     * that is not valid JSON, has no data or has a field of the wrong shape fails with
+     * {@link io.github.piotr_janczukowicz.json.JsonDecodeException}. A non-successful status of the endpoint fails as
      * {@link io.github.piotr_janczukowicz.http.client.HttpException}. A selection that reads no field fails with
      * {@link IllegalArgumentException}, and one that selects a field twice with different arguments with
      * {@link IllegalStateException}. All of these happen while the stream is consumed. The stream is sequential, also
@@ -173,6 +177,52 @@ public abstract class AbstractGraphQLClient<Q, M> {
         requireNonNull(selection, PARAM_SELECTION);
         return sender.pages(
                 paging, pagination.maxPages(), current -> planner.planQuery(query -> selection.apply(query, current)));
+    }
+
+    /**
+     * Reads every page of one connection and passes each item to {@code consumer}, in order.
+     *
+     * <p>Pages, limits and failures work as for {@link #paginate(BiFunction)}, except that a failed request throws
+     * {@link IOException} instead of {@link java.io.UncheckedIOException}.
+     *
+     * @param selection builds the page from the selector and the paging to use
+     * @param consumer receives each item; a failure it throws is not an I/O failure of the walk and is left alone
+     * @param <R> the item type
+     * @throws NullPointerException if an argument is {@code null}; no page is read
+     * @throws IOException when a request fails
+     */
+    public final <R extends @Nullable Object> void forEach(
+            final BiFunction<Q, Paging, Connection<R>> selection, final Consumer<? super R> consumer)
+            throws IOException {
+        forEach(Paging.first(pagination.perPage()), selection, consumer);
+    }
+
+    /**
+     * Reads every page of one connection, starting with the given paging, and passes each item to {@code consumer}, in
+     * order.
+     *
+     * <p>See {@link #forEach(BiFunction, Consumer)} for how the selection, the limits and failures work.
+     *
+     * @param paging the page size, and the cursor to start after
+     * @param selection builds the page from the selector and the paging to use
+     * @param consumer receives each item; a failure it throws is not an I/O failure of the walk and is left alone
+     * @param <R> the item type
+     * @throws NullPointerException if an argument is {@code null}; no page is read
+     * @throws IOException when a request fails
+     */
+    public final <R extends @Nullable Object> void forEach(
+            final Paging paging,
+            final BiFunction<Q, Paging, Connection<R>> selection,
+            final Consumer<? super R> consumer)
+            throws IOException {
+        requireNonNull(paging, "paging");
+        requireNonNull(selection, PARAM_SELECTION);
+        requireNonNull(consumer, "consumer");
+        sender.forEach(
+                paging,
+                pagination.maxPages(),
+                current -> planner.planQuery(query -> selection.apply(query, current)),
+                consumer);
     }
 
     private static BiFunction<List<GraphQLError>, HttpResponse, ? extends GraphQLException> withoutResponse(

@@ -6,6 +6,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.Paging;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.pagination.PaginationLimitExceededException;
 import io.github.piotr_janczukowicz.pagination.PaginationLoopException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
 @UnitTest
@@ -130,7 +132,7 @@ class PageWalkTest {
         final Throwable thrown = catchThrowable(
                 () -> PageWalk.stream(Paging.first(1), null, script).toList());
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no end cursor");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("no end cursor");
     }
 
     @Test
@@ -262,5 +264,31 @@ class PageWalkTest {
                 () -> PageWalk.stream(Paging.first(1), null, fetch).toList());
 
         assertThat(thrown).isInstanceOf(UncheckedIOException.class).hasCause(failure);
+    }
+
+    @Test
+    void forEach_shouldThrowTheIoException_whenTheFetchFails() {
+        final IOException failure = new IOException("connection reset");
+        final PageWalk.Fetch<String> fetch = paging -> {
+            throw failure;
+        };
+        final List<String> items = new ArrayList<>();
+
+        final Throwable thrown = catchThrowable(() -> PageWalk.forEach(Paging.first(1), null, fetch, items::add));
+
+        assertThat(thrown).isSameAs(failure);
+    }
+
+    @Test
+    void forEach_shouldLeaveTheFailureAlone_whenTheConsumerThrowsAnUncheckedIoException() {
+        final Script script = script(page(null, false, "a"));
+        final UncheckedIOException failure = new UncheckedIOException(new IOException("disk full"));
+        final Consumer<String> consumer = item -> {
+            throw failure;
+        };
+
+        final Throwable thrown = catchThrowable(() -> PageWalk.forEach(Paging.first(1), null, script, consumer));
+
+        assertThat(thrown).isSameAs(failure);
     }
 }

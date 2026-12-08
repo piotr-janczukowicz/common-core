@@ -193,7 +193,9 @@ class HttpUrisTest {
     void stripUriTemplate_shouldThrowIllegalArgument_whenUriNotHttp() {
         final Throwable thrown = catchThrowable(() -> HttpUris.stripUriTemplate("mailto:dev@example.com"));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("uri");
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("uri must be an absolute HTTP(S) URL");
     }
 
     @Test

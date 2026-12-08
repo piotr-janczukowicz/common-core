@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.graphql.internal;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import java.util.List;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -205,19 +206,17 @@ final class MappingCursor implements Cursor {
         try {
             return type.read(value);
         } catch (final IllegalArgumentException failure) {
-            throw new IllegalStateException(
+            throw new JsonDecodeException(
                     FIELD_PREFIX + position.path() + "." + field + " has an " + failure.getMessage(), failure);
         }
     }
 
-    private IllegalStateException notAList(final String field) {
-        return new IllegalStateException(
-                FIELD_PREFIX + position.path() + "." + field + " is not a list in the response");
+    private JsonDecodeException notAList(final String field) {
+        return new JsonDecodeException(FIELD_PREFIX + position.path() + "." + field + " is not a list in the response");
     }
 
-    private IllegalStateException nullField(final String field) {
-        return new IllegalStateException(
-                "non-null field " + position.path() + "." + field + " is null in the response");
+    private JsonDecodeException nullField(final String field) {
+        return new JsonDecodeException("non-null field " + position.path() + "." + field + " is null in the response");
     }
 
     private FieldSelection requireRecorded(final String field) {

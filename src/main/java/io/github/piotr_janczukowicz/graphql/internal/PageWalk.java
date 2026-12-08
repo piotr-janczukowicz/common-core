@@ -2,11 +2,14 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
 import io.github.piotr_janczukowicz.graphql.Paging;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.pagination.internal.PageWalkGuard;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.UncheckedIOException;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.Objects;
 import java.util.Spliterator;
 import java.util.Spliterators;
 import java.util.function.Consumer;
@@ -42,6 +45,33 @@ final class PageWalk {
     }
 
     /**
+     * Passes the items of all pages to {@code consumer}, in order, fetching pages on demand.
+     *
+     * @param first the paging of the first page
+     * @param maxPages the most pages to read, or {@code null} for no limit
+     * @param fetch fetches one page
+     * @param consumer receives each item; a failure it throws is not an I/O failure of the walk and is left alone
+     * @param <R> the item type
+     * @throws IOException when a request fails
+     */
+    static <R extends @Nullable Object> void forEach(
+            final Paging first,
+            final @Nullable Integer maxPages,
+            final Fetch<R> fetch,
+            final Consumer<? super R> consumer)
+            throws IOException {
+        try {
+            stream(first, maxPages, fetch).forEach(consumer);
+        } catch (final WalkFailure ex) {
+            throw checked(ex);
+        }
+    }
+
+    private static IOException checked(final UncheckedIOException failure) {
+        return Objects.requireNonNull(failure.getCause());
+    }
+
+    /**
      * Fetches the pages of a connection.
      *
      * @param <R> the item type
@@ -57,6 +87,16 @@ final class PageWalk {
          * @throws IOException when the request fails
          */
         Connection<R> fetch(Paging paging) throws IOException;
+    }
+
+    private static final class WalkFailure extends UncheckedIOException {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        WalkFailure(final IOException cause) {
+            super(cause);
+        }
     }
 
     private static final class Items<R extends @Nullable Object> extends Spliterators.AbstractSpliterator<R> {
@@ -104,8 +144,8 @@ final class PageWalk {
             final Connection<R> page;
             try {
                 page = fetch.fetch(paging);
-            } catch (final IOException failure) {
-                throw new UncheckedIOException(failure);
+            } catch (final IOException ex) {
+                throw new WalkFailure(ex);
             }
             if (paging.cursor() != null) {
                 guard.markFollowed(paging.cursor());
@@ -119,7 +159,7 @@ final class PageWalk {
         private Paging nextPaging(final Paging paging, final Connection<R> page) {
             final String cursor = page.endCursor();
             if (cursor == null) {
-                throw new IllegalStateException("page " + pageCount + " has a next page but no end cursor");
+                throw new JsonDecodeException("page " + pageCount + " has a next page but no end cursor");
             }
             guard.requireNext(cursor, pageCount);
             return paging.after(cursor);

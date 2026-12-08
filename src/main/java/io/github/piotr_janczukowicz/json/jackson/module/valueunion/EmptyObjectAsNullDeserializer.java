@@ -1,6 +1,5 @@
 package io.github.piotr_janczukowicz.json.jackson.module.valueunion;
 
-import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -44,6 +43,9 @@ final class EmptyObjectAsNullDeserializer extends ValueDeserializer<Object> {
     }
 
     private ValueDeserializer<Object> delegate() {
-        return Objects.requireNonNull(delegate, "The deserializer was used before it was made contextual");
+        if (delegate == null) {
+            throw new IllegalStateException("The deserializer was used before it was made contextual");
+        }
+        return delegate;
     }
 }

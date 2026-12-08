@@ -3,6 +3,12 @@ package io.github.piotr_janczukowicz.webhook.internal;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requirePositive;
 
+import io.github.piotr_janczukowicz.util.BoundedReadLimitException;
+import io.github.piotr_janczukowicz.util.IoUtils;
+import io.github.piotr_janczukowicz.util.MapUtils;
+import io.github.piotr_janczukowicz.util.StringUtils;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
@@ -58,7 +64,7 @@ public final class WebhookDecoding<E> {
             final WebhookVendor<E> vendor,
             final int maxBodyBytes) {
         this.mapper = requireNonNull(mapper, "mapper");
-        this.families = Map.copyOf(requireNonNull(families, "families"));
+        this.families = MapUtils.copyOf(families, "families");
         this.vendor = requireNonNull(vendor, "vendor");
         this.maxBodyBytes = requirePositive(maxBodyBytes, "maxBodyBytes");
     }
@@ -103,8 +109,31 @@ public final class WebhookDecoding<E> {
     void checkSize(final @Nullable String eventName, final byte[] body) {
         requireNonNull(body, "body");
         if (body.length > maxBodyBytes) {
-            throw vendor.failure().of(eventName, "the body is larger than " + maxBodyBytes + " bytes", null);
+            throw tooLarge(eventName, null);
         }
+    }
+
+    /**
+     * Reads a body from {@code body} to its end, and stops at the first byte above the limit.
+     *
+     * @param eventName the value of the event header, or {@code null}
+     * @param body the raw request body; not closed
+     * @return the bytes of the body
+     * @throws NullPointerException if {@code body} is {@code null}
+     * @throws IOException if reading fails
+     * @throws RuntimeException the vendor's decode exception when the body is larger than the limit
+     */
+    byte[] readBody(final @Nullable String eventName, final InputStream body) throws IOException {
+        requireNonNull(body, "body");
+        try {
+            return IoUtils.readAllBounded(body, maxBodyBytes);
+        } catch (final BoundedReadLimitException tooLong) {
+            throw tooLarge(eventName, tooLong);
+        }
+    }
+
+    private RuntimeException tooLarge(final @Nullable String eventName, final @Nullable Throwable cause) {
+        return vendor.failure().of(eventName, "the body is larger than " + maxBodyBytes + " bytes", cause);
     }
 
     private static @Nullable String textAt(final JsonNode root, final JsonPointer pointer) {
@@ -174,8 +203,7 @@ public final class WebhookDecoding<E> {
      * not about a type (a number out of range, say) by a fixed phrase, because Jackson puts the value in its message.
      */
     private static String reasonOf(final JacksonException failure) {
-        final String oneLine = PrintableText.of(whatOf(failure) + " at " + pathOf(failure));
-        return PrintableText.limited(oneLine, MAX_REASON_LENGTH);
+        return StringUtils.printable(whatOf(failure) + " at " + pathOf(failure), MAX_REASON_LENGTH);
     }
 
     private static String whatOf(final JacksonException failure) {

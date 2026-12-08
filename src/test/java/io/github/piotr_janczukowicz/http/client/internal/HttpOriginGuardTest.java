@@ -293,6 +293,34 @@ class HttpOriginGuardTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "https://api.example.test/v1/projects/1/..%2F..%2Fadmin",
+                "https://api.example.test/v1/projects/1/..%2f..%2fadmin",
+                "https://api.example.test/v1/projects/1/%2e%2e%5c%2e%2e%5cadmin",
+            })
+    void requireTarget_shouldRefuse_whenAnEncodedSeparatorHidesADotSegment(final String target) {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE);
+        final URI uri = URI.create(target);
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        final Throwable thrown = catchThrowable(() -> guard.requireTarget(HttpMethod.GET, uri, parsed));
+
+        assertThat(thrown).isInstanceOf(HttpOriginViolationException.class).hasMessageContaining("API base URI");
+    }
+
+    @Test
+    void requireTarget_shouldAllow_whenAnEncodedSlashIsInsideAName() {
+        final HttpOriginGuard guard = new HttpOriginGuard(BASE);
+        final URI uri = URI.create("https://api.example.test/v1/projects/group%2Fproject/issues?page=2");
+        final ParsedUrl parsed = ParsedUrl.parse(uri);
+
+        final ParsedUrl allowed = guard.requireTarget(HttpMethod.GET, uri, parsed);
+
+        assertThat(allowed).isSameAs(parsed);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
                 "../x",
                 "../../x",
                 "%2e%2e/x",

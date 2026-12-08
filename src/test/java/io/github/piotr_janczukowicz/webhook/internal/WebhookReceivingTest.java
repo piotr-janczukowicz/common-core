@@ -10,6 +10,9 @@ import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Event;
 import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Ping;
 import io.github.piotr_janczukowicz.test.model.TestWebhookEvents.Unknown;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.Serial;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -245,6 +248,43 @@ class WebhookReceivingTest {
     }
 
     @Test
+    void receive_shouldDecodeTheBody_whenItIsReadFromAStream() throws IOException {
+        final var receiving = receiving(new First("a"));
+        final InputStream body = new ByteArrayInputStream(PING);
+
+        final DecodedDelivery<Event> decoded = receiving.receive(headers("X-Event", "ping", "X-Key", "a"), body);
+
+        assertThat(decoded.event()).isInstanceOf(Ping.class);
+    }
+
+    @Test
+    void receive_shouldStopReadingAndRefuse_whenTheStreamIsLargerThanTheLimit() {
+        final var receiving = receiving(
+                (key, header, body) -> {
+                    throw new AssertionError("a verifier must not be asked");
+                },
+                new First("a"));
+        final ByteArrayInputStream body = new ByteArrayInputStream(new byte[1000]);
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Event", "ping"), body));
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("larger than 64 bytes");
+            softly.assertThat(body.available()).isPositive();
+        });
+    }
+
+    @Test
+    void receive_shouldRefuseNull_whenTheStreamIsNull() {
+        final var receiving = receiving(new First("a"));
+        final InputStream body = null;
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(headers(), body));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("body must not be null");
+    }
+
+    @Test
     void receive_shouldNotParseTheBody_whenEveryVerifierRefuses() {
         final var receiving = receiving(new First("a"));
 
@@ -270,7 +310,7 @@ class WebhookReceivingTest {
             softly.assertThat(catchThrowable(() -> receiving.receive(null, PING)))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("header must not be null");
-            softly.assertThat(catchThrowable(() -> receiving.receive(headers(), null)))
+            softly.assertThat(catchThrowable(() -> receiving.receive(headers(), (byte[]) null)))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("body must not be null");
         });

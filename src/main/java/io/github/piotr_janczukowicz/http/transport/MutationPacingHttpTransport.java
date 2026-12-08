@@ -1,6 +1,5 @@
 package io.github.piotr_janczukowicz.http.transport;
 
-import static io.github.piotr_janczukowicz.util.ConcurrencyUtils.sleepInterruptibly;
 import static io.github.piotr_janczukowicz.util.ConcurrencyUtils.toInterruptedIo;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonEmpty;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
@@ -11,6 +10,7 @@ import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.HttpStreamResponse;
 import io.github.piotr_janczukowicz.http.NonRetryableIOException;
+import io.github.piotr_janczukowicz.http.internal.Sleeper;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.time.Clock;
@@ -43,8 +43,11 @@ import org.slf4j.LoggerFactory;
  * fail at once. {@code close()} itself does not wait.
  *
  * <p>The default clock is monotonic, so a step of the system clock does not shorten or stretch the pacing. If an
- * injected clock moves backwards, the wait is still at most one interval. The waiting caller's interrupt flag is set
- * again and an {@link InterruptedIOException} is thrown without sending the request.
+ * injected clock moves backwards, the wait is still at most one interval.
+ *
+ * <p>Interrupting a waiting caller sets its interrupt flag again and throws an {@link InterruptedIOException} without
+ * sending the request. A retrying transport does not retry it. The other transports in this package fail the same way
+ * when a wait is interrupted.
  *
  * <p>Off by default: a transport is paced only when a caller wraps it in this decorator.
  */
@@ -81,12 +84,7 @@ public final class MutationPacingHttpTransport implements HttpTransport {
      */
     public MutationPacingHttpTransport(
             final HttpTransport delegate, final Duration minInterval, final Set<HttpMethod> methods) {
-        this(
-                delegate,
-                minInterval,
-                methods,
-                new MonotonicClock(),
-                duration -> sleepInterruptibly(duration, INTERRUPTED_WAIT));
+        this(delegate, minInterval, methods, new MonotonicClock(), Thread::sleep);
     }
 
     /**
@@ -181,7 +179,7 @@ public final class MutationPacingHttpTransport implements HttpTransport {
                         .setMessage("Pacing a mutation: waiting {} ms before it starts")
                         .addArgument(wait::toMillis)
                         .log();
-                sleeper.sleep(wait);
+                sleep(wait);
                 throwIfClosed();
             }
             lastStart = clock.instant();
@@ -193,6 +191,15 @@ public final class MutationPacingHttpTransport implements HttpTransport {
     private void throwIfClosed() throws NonRetryableIOException {
         if (isClosed.get()) {
             throw new NonRetryableIOException("transport closed");
+        }
+    }
+
+    @SuppressWarnings("java:S2142") // toInterruptedIo restores the interrupt flag before the exception is built.
+    private void sleep(final Duration wait) throws InterruptedIOException {
+        try {
+            sleeper.sleep(wait);
+        } catch (final InterruptedException e) {
+            throw toInterruptedIo(e, INTERRUPTED_WAIT);
         }
     }
 
@@ -215,16 +222,5 @@ public final class MutationPacingHttpTransport implements HttpTransport {
         }
         // A clock that moved back must not stretch the wait beyond one interval.
         return untilAllowed.compareTo(minInterval) > 0 ? minInterval : untilAllowed;
-    }
-
-    @FunctionalInterface
-    interface Sleeper {
-        /**
-         * Pauses for {@code duration}.
-         *
-         * @param duration pause length, above zero
-         * @throws InterruptedIOException if the pause was interrupted
-         */
-        void sleep(Duration duration) throws InterruptedIOException;
     }
 }

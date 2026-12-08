@@ -41,7 +41,27 @@ class ParsedUrlTest {
 
         final Throwable thrown = catchThrowable(() -> ParsedUrl.of(uri));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("uri");
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("uri must be an absolute HTTP(S) URL");
+    }
+
+    @Test
+    void of_shouldNameTheArgument_whenUriIsNotAbsoluteHttp() {
+        final URI uri = URI.create("mailto:dev@example.com");
+
+        final Throwable thrown = catchThrowable(() -> ParsedUrl.of(uri, "target"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("target must be an absolute HTTP(S) URL");
+    }
+
+    @Test
+    void of_shouldThrow_whenUriIsNull() {
+        final Throwable thrown = catchThrowable(() -> ParsedUrl.of(null, "target"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("target");
     }
 
     @Test
@@ -111,6 +131,28 @@ class ParsedUrlTest {
 
         assertThat(withQuery.toUri().getRawQuery())
                 .isEqualTo("keep=1&q=a%20b&q=c%7Cd&q=%7Be%7D&q=za%C5%BC%C3%B3%C5%82%C4%87");
+    }
+
+    @Test
+    void withQueryValue_shouldReplaceTheParameter_whenTheNameIsRepeated() {
+        final ParsedUrl url = ParsedUrl.of(URI.create("https://api.example.test/a?page=1&keep=1&page=2"));
+
+        final ParsedUrl withQuery = url.withQueryValue("page", "3 4");
+
+        assertThat(withQuery.toUri().getRawQuery()).isEqualTo("keep=1&page=3%204");
+    }
+
+    @Test
+    void withQueryValue_shouldThrow_whenAnArgumentIsNull() {
+        final ParsedUrl url = ParsedUrl.of(URI.create("https://api.example.test/a"));
+
+        final Throwable name = catchThrowable(() -> url.withQueryValue(null, "v"));
+        final Throwable value = catchThrowable(() -> url.withQueryValue("n", null));
+
+        assertSoftly(softly -> {
+            softly.assertThat(name).isInstanceOf(NullPointerException.class).hasMessageContaining("name");
+            softly.assertThat(value).isInstanceOf(NullPointerException.class).hasMessageContaining("value");
+        });
     }
 
     @Test

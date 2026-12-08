@@ -36,6 +36,17 @@ class SetUtilsTest {
     }
 
     @Test
+    void copyOf_shouldThrowWithTheName_whenValuesHasANullElement() {
+        final Set<String> values = new HashSet<>(Arrays.asList("a", null));
+
+        final Throwable thrown = catchThrowable(() -> SetUtils.copyOf(values, "labels"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("labels must not contain null elements");
+    }
+
+    @Test
     void copy_shouldReturnNull_whenValuesIsNull() {
         final Set<String> copy = SetUtils.copy(null);
 
@@ -61,17 +72,17 @@ class SetUtilsTest {
     }
 
     @Test
-    void copyNonNull_shouldReturnAnEmptyCollection_whenValuesIsNull() {
-        final Set<String> copy = SetUtils.copyNonNull(null);
+    void copyOrEmpty_shouldReturnAnEmptyCollection_whenValuesIsNull() {
+        final Set<String> copy = SetUtils.copyOrEmpty(null);
 
         assertThat(copy).isEmpty();
     }
 
     @Test
-    void copyNonNull_shouldReturnACopy_whenValuesIsGiven() {
+    void copyOrEmpty_shouldReturnACopy_whenValuesIsGiven() {
         final Set<String> values = new HashSet<>(Set.of("a", "b"));
 
-        final Set<String> copy = SetUtils.copyNonNull(values);
+        final Set<String> copy = SetUtils.copyOrEmpty(values);
 
         assertThat(copy).isEqualTo(values).isNotSameAs(values);
     }

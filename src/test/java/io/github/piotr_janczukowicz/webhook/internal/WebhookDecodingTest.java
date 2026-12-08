@@ -219,7 +219,10 @@ class WebhookDecodingTest {
         try (LogCaptor logs = LogCaptor.forClass(WebhookDecodingTest.class)) {
             any.decode(header, body);
 
-            assertThat(logs.getWarnLogs()).singleElement().asString().contains("'ping" + "z".repeat(96) + "'");
+            assertThat(logs.getWarnLogs())
+                    .singleElement()
+                    .asString()
+                    .contains("'ping" + "z".repeat(96) + "... [truncated]'");
         }
     }
 

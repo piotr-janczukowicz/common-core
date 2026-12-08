@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.util;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoNullValues;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import java.util.Collections;
@@ -23,10 +24,47 @@ public final class MapUtils {
      * @param <K> key type
      * @param <V> value type
      * @return an unmodifiable copy of {@code values}
-     * @throws NullPointerException if {@code values} is {@code null}, or has a {@code null} key or value
+     * @throws NullPointerException if {@code values} is {@code null}
+     * @throws IllegalArgumentException if {@code values} has a {@code null} key or value
      */
     public static <K, V> Map<K, V> copyOf(final Map<K, V> values, final String name) {
-        return Map.copyOf(requireNonNull(values, name));
+        for (final K key : requireNoNullValues(values, name).keySet()) {
+            if (key == null) {
+                throw new IllegalArgumentException(name + " must not contain null keys");
+            }
+        }
+        return Map.copyOf(values);
+    }
+
+    /**
+     * Copies a required map into an unmodifiable map that keeps the iteration order and accepts {@code null} keys and
+     * values, as {@link #copyWithNullValues(Map)} does.
+     *
+     * @param values the map to copy
+     * @param name name of {@code values}, used in the exception message
+     * @param <K> key type, which may be nullable
+     * @param <V> value type, which may be nullable
+     * @return an unmodifiable copy of {@code values} in its iteration order
+     * @throws NullPointerException if {@code values} is {@code null}
+     */
+    public static <K extends @Nullable Object, V extends @Nullable Object> Map<K, V> copyOfWithNullValues(
+            final Map<K, V> values, final String name) {
+        return Collections.unmodifiableMap(new LinkedHashMap<>(requireNonNull(values, name)));
+    }
+
+    /**
+     * Copies a required map into an unmodifiable map at every depth, as {@link #deepCopy(Map)} does.
+     *
+     * @param values the map to copy
+     * @param name name of {@code values}, used in the exception message
+     * @param <K> key type, which may be nullable
+     * @param <V> value type, which may be nullable
+     * @return an unmodifiable deep copy of {@code values} in its iteration order
+     * @throws NullPointerException if {@code values} is {@code null}
+     */
+    public static <K extends @Nullable Object, V extends @Nullable Object> Map<K, V> deepCopyOf(
+            final Map<K, V> values, final String name) {
+        return deepCopyEntries(requireNonNull(values, name));
     }
 
     /**
@@ -73,7 +111,7 @@ public final class MapUtils {
         if (values == null) {
             return null;
         }
-        return deepCopyOf(values);
+        return deepCopyEntries(values);
     }
 
     /**
@@ -102,7 +140,7 @@ public final class MapUtils {
      * @return an unmodifiable copy of {@code values}, or an empty map if {@code values} is {@code null}
      * @throws NullPointerException if {@code values} has a {@code null} key or value
      */
-    public static <K, V> Map<K, V> copyNonNull(@Nullable final Map<K, V> values) {
+    public static <K, V> Map<K, V> copyOrEmpty(@Nullable final Map<K, V> values) {
         if (values == null) {
             return Map.of();
         }
@@ -124,15 +162,6 @@ public final class MapUtils {
         return values;
     }
 
-    /** Returns an unmodifiable deep copy of {@code values}, as {@link #deepCopy} describes. */
-    static <K extends @Nullable Object, V extends @Nullable Object> Map<K, V> deepCopyOf(final Map<K, V> values) {
-        final Map<K, V> copy = new LinkedHashMap<>();
-        for (final Map.Entry<K, V> entry : values.entrySet()) {
-            copy.put(entry.getKey(), deepCopyValue(entry.getValue()));
-        }
-        return Collections.unmodifiableMap(copy);
-    }
-
     /**
      * Returns an unmodifiable deep copy of {@code value} when it is a {@link Map} or a {@link List}, and {@code value}
      * itself otherwise.
@@ -140,9 +169,19 @@ public final class MapUtils {
     @SuppressWarnings("unchecked")
     static <T extends @Nullable Object> T deepCopyValue(final T value) {
         return switch (value) {
-            case Map<?, ?> map -> (T) deepCopyOf(map);
+            case Map<?, ?> map -> (T) deepCopyEntries(map);
             case List<?> list -> (T) ListUtils.deepCopyOf(list);
             case null, default -> value;
         };
+    }
+
+    /** Returns an unmodifiable deep copy of {@code values}, as {@link #deepCopy} describes. */
+    private static <K extends @Nullable Object, V extends @Nullable Object> Map<K, V> deepCopyEntries(
+            final Map<K, V> values) {
+        final Map<K, V> copy = new LinkedHashMap<>();
+        for (final Map.Entry<K, V> entry : values.entrySet()) {
+            copy.put(entry.getKey(), deepCopyValue(entry.getValue()));
+        }
+        return Collections.unmodifiableMap(copy);
     }
 }

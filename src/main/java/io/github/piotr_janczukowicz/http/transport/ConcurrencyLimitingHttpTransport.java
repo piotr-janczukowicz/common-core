@@ -38,9 +38,9 @@ import org.slf4j.LoggerFactory;
  * that may only be freed by the call that is waiting. The wait is bounded by {@code maxSlotWait}, after which the call
  * fails with a {@link NonRetryableIOException} caused by an {@link InterruptedIOException}.
  *
- * <p>Waiting for a slot can be interrupted: the thread's interrupt flag is set again and a
- * {@link NonRetryableIOException} caused by an {@link InterruptedIOException} is thrown, which a retrying transport
- * does not retry.
+ * <p>Interrupting a caller that waits for a slot sets its interrupt flag again and throws an
+ * {@link InterruptedIOException}, which a retrying transport does not retry. The other transports in this package fail
+ * the same way when a wait is interrupted.
  */
 public final class ConcurrencyLimitingHttpTransport implements HttpTransport {
 
@@ -149,11 +149,11 @@ public final class ConcurrencyLimitingHttpTransport implements HttpTransport {
     }
 
     @SuppressWarnings("java:S2142") // toInterruptedIo restores the interrupt flag before the exception is built.
-    private boolean tryAcquireSlot() throws NonRetryableIOException {
+    private boolean tryAcquireSlot() throws InterruptedIOException {
         try {
             return slots.tryAcquire(maxSlotWait.toNanos(), TimeUnit.NANOSECONDS);
         } catch (final InterruptedException e) {
-            throw new NonRetryableIOException(INTERRUPTED_WAIT, toInterruptedIo(e, INTERRUPTED_WAIT));
+            throw toInterruptedIo(e, INTERRUPTED_WAIT);
         }
     }
 

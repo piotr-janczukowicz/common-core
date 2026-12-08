@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.webhook.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.MapUtils;
 import java.util.Map;
 import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
@@ -61,7 +62,7 @@ public final class WebhookFamily<E> {
         return new WebhookFamily<>(
                 null,
                 requireNonNull(selector, "selector"),
-                Map.copyOf(requireNonNull(records, "records")),
+                MapUtils.copyOf(records, "records"),
                 requireNonNull(unknown, "unknown"));
     }
 

@@ -1,7 +1,6 @@
 package io.github.piotr_janczukowicz.json.jackson.module.datetime;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
+import io.github.piotr_janczukowicz.util.ListUtils;
 import java.io.Serial;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -22,7 +21,7 @@ final class DateTimeFormsModifier extends ValueDeserializerModifier {
 
     DateTimeFormsModifier(final List<DateTimeFormatter> forms) {
         super();
-        this.forms = List.copyOf(requireNonNull(forms, "forms"));
+        this.forms = ListUtils.copyOf(forms, "forms");
     }
 
     @Override

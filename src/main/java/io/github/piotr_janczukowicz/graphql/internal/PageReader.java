@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.graphql.internal;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import java.util.List;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -25,7 +26,7 @@ final class PageReader {
             return null;
         }
         if (!value.isString()) {
-            throw new IllegalStateException("field " + path + ".endCursor is not a string in the response");
+            throw new JsonDecodeException("field " + path + ".endCursor is not a string in the response");
         }
         return value.asString();
     }
@@ -33,7 +34,7 @@ final class PageReader {
     private static JsonNode requirePresent(final JsonNode parent, final String field, final String path) {
         final JsonNode value = parent.get(field);
         if (value == null || value.isNull()) {
-            throw new IllegalStateException("non-null field " + path + "." + field + " is null in the response");
+            throw new JsonDecodeException("non-null field " + path + "." + field + " is null in the response");
         }
         return value;
     }

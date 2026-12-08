@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.uri;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.internal.WireValues;
 import okhttp3.HttpUrl;
 
 /**
@@ -22,8 +23,7 @@ final class PathSegments {
      * multi-segment placeholder, each preceded by {@code /}.
      */
     static void append(final StringBuilder path, final String name, final boolean multi, final Object value) {
-        final Object present = requireNonNull(value, name);
-        final String raw = stringify(name, present);
+        final String raw = WireValues.text(pathValueLabel(name), requireNonNull(value, name));
         if (multi) {
             final String trimmed = trimOuterSlashes(raw);
             requireSafePathSegment(trimmed, name);
@@ -92,17 +92,6 @@ final class PathSegments {
             }
         }
         return true;
-    }
-
-    private static String stringify(final String name, final Object value) {
-        return switch (value) {
-            case final String string -> string;
-            case final Integer integer -> integer.toString();
-            case final Long longValue -> longValue.toString();
-            default ->
-                throw new IllegalArgumentException(pathValueLabel(name) + " has unsupported type "
-                        + value.getClass().getName());
-        };
     }
 
     private static void requireSafePathSegment(final String segment, final String name) {

@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.graphql;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoControlCharacters;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
@@ -24,6 +25,7 @@ public final class Upload {
     private Upload(final String filename, final String mediaType, final byte[] content) {
         this.filename = requireNotBlank(filename, "filename");
         this.mediaType = requireNotBlank(mediaType, "mediaType");
+        requireNoControlCharacters(mediaType, "mediaType");
         this.content = requireNonNull(content, "content").clone();
     }
 
@@ -35,7 +37,8 @@ public final class Upload {
      * @param content the content
      * @return the upload
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code filename} or {@code mediaType} is blank
+     * @throws IllegalArgumentException if {@code filename} or {@code mediaType} is blank, or {@code mediaType} holds a
+     *     control character
      */
     public static Upload of(final String filename, final String mediaType, final byte[] content) {
         return new Upload(filename, mediaType, content);
@@ -50,7 +53,8 @@ public final class Upload {
      * @return the upload
      * @throws IOException when the stream cannot be read
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code filename} or {@code mediaType} is blank
+     * @throws IllegalArgumentException if {@code filename} or {@code mediaType} is blank, or {@code mediaType} holds a
+     *     control character
      */
     public static Upload read(final String filename, final String mediaType, final InputStream content)
             throws IOException {

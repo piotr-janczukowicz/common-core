@@ -47,7 +47,9 @@ class ListUtilsTest {
 
         final Throwable thrown = catchThrowable(() -> ListUtils.copyOf(values, "values"));
 
-        assertThat(thrown).isInstanceOf(NullPointerException.class);
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("values must not contain null elements");
     }
 
     @Test
@@ -151,17 +153,17 @@ class ListUtilsTest {
     }
 
     @Test
-    void copyNonNull_shouldReturnAnEmptyList_whenValuesIsNull() {
-        final List<String> copy = ListUtils.copyNonNull(null);
+    void copyOrEmpty_shouldReturnAnEmptyList_whenValuesIsNull() {
+        final List<String> copy = ListUtils.copyOrEmpty(null);
 
         assertThat(copy).isEmpty();
     }
 
     @Test
-    void copyNonNull_shouldReturnAnUnmodifiableCopy_whenValuesIsGiven() {
+    void copyOrEmpty_shouldReturnAnUnmodifiableCopy_whenValuesIsGiven() {
         final List<String> values = new ArrayList<>(List.of("a", "b"));
 
-        final List<String> copy = ListUtils.copyNonNull(values);
+        final List<String> copy = ListUtils.copyOrEmpty(values);
         values.add("c");
 
         assertSoftly(softly -> {
@@ -171,10 +173,10 @@ class ListUtilsTest {
     }
 
     @Test
-    void copyNonNull_shouldThrow_whenValuesHasANullElement() {
+    void copyOrEmpty_shouldThrow_whenValuesHasANullElement() {
         final List<String> values = Arrays.asList("a", null);
 
-        final Throwable thrown = catchThrowable(() -> ListUtils.copyNonNull(values));
+        final Throwable thrown = catchThrowable(() -> ListUtils.copyOrEmpty(values));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
     }

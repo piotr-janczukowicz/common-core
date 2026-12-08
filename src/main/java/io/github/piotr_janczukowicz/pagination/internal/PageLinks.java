@@ -3,9 +3,9 @@ package io.github.piotr_janczukowicz.pagination.internal;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
+import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.pagination.PaginationException;
 import java.net.URI;
-import okhttp3.HttpUrl;
 
 /** Reads and checks the {@code Link rel="next"} URIs that a server names, and sets the page parameter on them. */
 final class PageLinks {
@@ -51,15 +51,15 @@ final class PageLinks {
      * @param base base URI of the API
      * @param link absolute target of {@code Link rel="next"}
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code base} has no scheme or no host
-     * @throws PaginationException if {@code link} has no scheme or no host, or another origin than {@code base}; the
-     *     message names both origins without query or user info
+     * @throws IllegalArgumentException if {@code base} is not an absolute HTTP(S) URL
+     * @throws PaginationException if {@code link} is not an absolute HTTP(S) URL, or has another origin than
+     *     {@code base}; the message names both origins without query or user info
      */
     public static void requireSameOrigin(final URI base, final URI link) {
         requireNonNull(base, "base");
         requireNonNull(link, "link");
         final String baseOrigin = HttpUris.originOf(base);
-        if (!HttpUris.hasOrigin(link) || !baseOrigin.equals(HttpUris.originOf(link))) {
+        if (!hasSameOrigin(base, link)) {
             throw new PaginationException(
                     "Link rel=\"next\" leaves the origin " + baseOrigin + ": " + HttpUris.describeSafe(link));
         }
@@ -76,13 +76,12 @@ final class PageLinks {
      * @return {@code true} if {@code link} has a scheme and a host, its origin differs from that of {@code base}, and
      *     its path is under the path of {@code base}; {@code false} otherwise, also when {@code link} has no host
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code base} has no scheme or no host
+     * @throws IllegalArgumentException if {@code base} is not an absolute HTTP(S) URL
      */
     public static boolean differsOnlyByOrigin(final URI base, final URI link) {
         requireNonNull(base, "base");
         requireNonNull(link, "link");
-        final String baseOrigin = HttpUris.originOf(base);
-        if (!HttpUris.hasOrigin(link) || baseOrigin.equals(HttpUris.originOf(link))) {
+        if (!HttpUris.hasOrigin(link) || hasSameOrigin(base, link)) {
             return false;
         }
         final String basePath = withTrailingSlash(base.normalize().getPath());
@@ -105,11 +104,12 @@ final class PageLinks {
         requireNonNull(uri, "uri");
         requireNonNull(name, "name");
         requireNonNull(value, "value");
-        final HttpUrl url = HttpUrl.get(uri);
-        if (url == null) {
-            throw new IllegalArgumentException("uri must be an absolute HTTP(S) URL");
-        }
-        return url.newBuilder().setQueryParameter(name, value).build().uri();
+        return ParsedUrl.of(uri, "uri").withQueryValue(name, value).toUri();
+    }
+
+    private static boolean hasSameOrigin(final URI base, final URI link) {
+        final ParsedUrl parsedLink = ParsedUrl.parse(link);
+        return parsedLink != null && ParsedUrl.of(base, "base").hasSameOrigin(parsedLink);
     }
 
     private static String withTrailingSlash(final String path) {

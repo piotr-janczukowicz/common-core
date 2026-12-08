@@ -52,7 +52,11 @@ final class EpochInstantDeserializer extends ValueDeserializer<Instant> {
     }
 
     private BigInteger wholeNumber(final BigDecimal number, final JsonParser parser) {
-        if (number.precision() - number.scale() > MAX_DIGITS) {
+        final int scale = number.scale();
+        if (scale > ValueUnionDeserializer.MAX_NUMBER_SCALE || scale < -ValueUnionDeserializer.MAX_NUMBER_SCALE) {
+            throw refuse(parser, "exponent is out of range");
+        }
+        if (number.precision() - scale > MAX_DIGITS) {
             throw refuse(parser, number + RANGE);
         }
         try {
