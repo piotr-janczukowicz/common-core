@@ -6,8 +6,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
-import java.security.GeneralSecurityException;
-import java.security.NoSuchAlgorithmException;
 import org.junit.jupiter.api.Test;
 
 @UnitTest
@@ -42,25 +40,5 @@ class DigestsTest {
         final Throwable thrown = catchThrowable(() -> Digests.keyedSha256Hex(null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("value");
-    }
-
-    @Test
-    void keyedHex_shouldThrowIllegalState_whenAlgorithmUnknown() {
-        final Throwable thrown = catchThrowable(() -> Digests.keyedHex("x", "NO-SUCH-MAC"));
-
-        assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("NO-SUCH-MAC")
-                .hasCauseInstanceOf(GeneralSecurityException.class);
-    }
-
-    @Test
-    void newKey_shouldThrowIllegalState_whenAlgorithmUnknown() {
-        final Throwable thrown = catchThrowable(() -> Digests.newKey("NO-SUCH-KEY"));
-
-        assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("NO-SUCH-KEY")
-                .hasCauseInstanceOf(NoSuchAlgorithmException.class);
     }
 }

@@ -24,6 +24,7 @@ import io.github.piotr_janczukowicz.http.client.HttpClientCaller;
 import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
 import io.github.piotr_janczukowicz.json.JsonCodec;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.test.http.HttpTransportMocks;
 import io.github.piotr_janczukowicz.test.http.PlainJsonCodec;
@@ -243,7 +244,7 @@ class OperationSenderTest {
 
         final Throwable thrown = catchThrowable(() -> sender.send(planned));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no data");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("no data");
     }
 
     @Test

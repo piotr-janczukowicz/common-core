@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.graphql.Connection;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.time.DateTimeException;
 import java.util.List;
@@ -46,7 +47,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredList("items", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining(message);
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining(message);
     }
 
     @Test
@@ -104,7 +105,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalarPage("names", LeafType.STRING));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.names");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.names");
     }
 
     @Test
@@ -113,7 +114,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.scalarPage("names", LeafType.STRING));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.names.pageInfo");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.names.pageInfo");
     }
 
     @Test
@@ -157,7 +158,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.nestedList("rows", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.rows is not a list");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.rows is not a list");
     }
 
     @Test
@@ -166,7 +167,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.nestedList("rows", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.rows is not a list");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.rows is not a list");
     }
 
     @Test
@@ -175,7 +176,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredNestedList("rows", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.rows");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.rows");
     }
 
     @Test
@@ -215,7 +216,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredPage("items", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining(path);
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining(path);
     }
 
     @Test
@@ -278,7 +279,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.page("items", ID));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("items.pageInfo.endCursor")
                 .hasMessageContaining("not a string");
     }
@@ -307,7 +308,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.scalar("value", LeafType.INSTANT));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("query.value")
                 .hasMessageContaining("invalid Instant value: yesterday")
                 .hasRootCauseInstanceOf(DateTimeException.class);
@@ -320,7 +321,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.scalar("value", LeafType.INT));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("query.value")
                 .hasMessageContaining("invalid Integer value");
     }
@@ -332,7 +333,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.scalar("value", LeafType.STRING));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("query.value")
                 .hasMessageContaining("invalid String value");
     }
@@ -344,7 +345,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalar("value", LeafType.BIG_INTEGER));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("query.value")
                 .hasMessageContaining("invalid BigInteger value: many");
     }
@@ -381,7 +382,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalarList("values", LeafType.STRING));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.values");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.values");
     }
 
     @Test
@@ -399,7 +400,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.scalarList("values", LeafType.STRING));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.values is not a list");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.values is not a list");
     }
 
     @Test
@@ -409,7 +410,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.scalarList("values", LeafType.INSTANT));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("query.values")
                 .hasMessageContaining("invalid Instant value: yesterday");
     }
@@ -420,7 +421,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.list("items", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.items is not a list");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.items is not a list");
     }
 
     @Test
@@ -496,7 +497,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalar("value", LeafType.STRING));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("non-null field query.value is null in the response");
     }
 
@@ -506,7 +507,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalarList("values", LeafType.STRING));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.values");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.values");
     }
 
     private static MappingCursor scalarListCursor(final String json) {
@@ -572,7 +573,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.requiredObject("item", NAME));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("non-null field query.item is null in the response");
     }
 
@@ -610,7 +611,7 @@ class MappingCursorTest {
 
         final Throwable thrown = catchThrowable(() -> cursor.requiredNestedList("rows", ID));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.rows");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.rows");
     }
 
     @Test
@@ -631,7 +632,7 @@ class MappingCursorTest {
         final Throwable thrown = catchThrowable(() -> cursor.requiredScalar("value", LeafType.STRING));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("non-null field query.value is null in the response");
     }
 

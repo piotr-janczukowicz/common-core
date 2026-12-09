@@ -25,6 +25,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -211,7 +212,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void constructor_shouldRefuseNull_whenThePlannerIsNull() throws Exception {
+    void constructor_shouldRefuseNull_whenThePlannerIsNull() {
         final OperationPlanner<Cursor, Cursor> planner = null;
         try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
             final Throwable thrown = catchThrowable(
@@ -222,7 +223,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void query_shouldThrowTheExceptionOfTheSubclass_whenTheResponseHasErrors() throws Exception {
+    void query_shouldThrowTheExceptionOfTheSubclass_whenTheResponseHasErrors() {
         HTTP.stub(POST, PATH, jsonOk("{\"errors\":[{\"message\":\"not found\"}]}"));
 
         final Throwable thrown;
@@ -236,5 +237,56 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
             softly.assertThat(thrown).isInstanceOf(SampleGraphQL.SampleException.class);
             softly.assertThat(thrown).hasMessage("not found");
         });
+    }
+
+    @Test
+    void forEach_shouldPassTheItemsOfAllPagesInOrder_whenMorePagesFollow() throws IOException {
+        HTTP.stub(POST, PATH, jsonOk(titlesPage(true, "\"c2\"", "a", "b")), jsonOk(titlesPage(false, "null", "c")));
+        final List<String> items = new ArrayList<>();
+
+        try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            of(client).forEach(Paging.first(2), SampleGraphQLIntegrationTest::titles, items::add);
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).containsExactly("a", "b", "c");
+            HTTP.verifyRequested(POST, PATH, 2);
+        });
+    }
+
+    @Test
+    void forEach_shouldUseThePageSizeOfTheClient_whenNoPagingIsGiven() throws IOException {
+        HTTP.stub(POST, PATH, jsonOk(titlesPage(false, "null", "a")));
+        final List<String> items = new ArrayList<>();
+
+        try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            of(client).forEach(SampleGraphQLIntegrationTest::titles, items::add);
+        }
+
+        assertThat(items).containsExactly("a");
+    }
+
+    @Test
+    void forEach_shouldRefuseNull_whenTheConsumerIsNull() {
+        final Throwable thrown;
+        try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
+            final SampleGraphQL graphql = of(client);
+
+            thrown = catchThrowable(() -> graphql.forEach(SampleGraphQLIntegrationTest::titles, null));
+        }
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessage("consumer must not be null");
+    }
+
+    private static String titlesPage(final boolean hasNextPage, final String endCursor, final String... titles) {
+        final StringBuilder nodes = new StringBuilder();
+        for (final String title : titles) {
+            nodes.append(nodes.isEmpty() ? "" : ",")
+                    .append("{\"title\":\"")
+                    .append(title)
+                    .append("\"}");
+        }
+        return "{\"data\":{\"items\":{\"nodes\":[" + nodes + "],\"pageInfo\":{\"hasNextPage\":" + hasNextPage
+                + ",\"endCursor\":" + endCursor + "}}}}";
     }
 }

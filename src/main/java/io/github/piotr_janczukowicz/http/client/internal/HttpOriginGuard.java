@@ -133,9 +133,15 @@ public final class HttpOriginGuard {
         return postBases.stream().anyMatch(base -> base.contains(url));
     }
 
+    // An encoded slash or backslash also separates segments here, so a dot segment hidden behind one is refused, while
+    // an encoded slash inside a name, such as a project path, still passes.
     private static boolean hasDotSegments(final URI uri) {
-        for (final String segment : HttpUris.rawPath(uri).split("/", -1)) {
-            final String decoded = segment.replace("%2e", ".").replace("%2E", ".");
+        final String path = HttpUris.rawPath(uri)
+                .toLowerCase(Locale.ROOT)
+                .replace("%2f", "/")
+                .replace("%5c", "/");
+        for (final String segment : path.split("/", -1)) {
+            final String decoded = segment.replace("%2e", ".");
             if (".".equals(decoded) || "..".equals(decoded)) {
                 return true;
             }

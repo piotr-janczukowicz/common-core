@@ -3,8 +3,7 @@ package io.github.piotr_janczukowicz.pagination.internal;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
+import io.github.piotr_janczukowicz.util.MapUtils;
 import java.util.Map;
 import java.util.OptionalInt;
 
@@ -20,7 +19,7 @@ import java.util.OptionalInt;
 public record PageQuery(Map<String, String> parameters, OptionalInt perPage, boolean isNone, int firstPage) {
 
     public PageQuery {
-        parameters = Collections.unmodifiableMap(new LinkedHashMap<>(requireNonNull(parameters, "parameters")));
+        parameters = MapUtils.copyOfWithNullValues(parameters, "parameters");
         requireNonNull(perPage, "perPage");
         requireAtLeast(firstPage, 1, "firstPage");
     }

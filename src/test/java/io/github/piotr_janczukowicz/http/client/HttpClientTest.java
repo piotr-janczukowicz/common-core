@@ -192,8 +192,8 @@ class HttpClientTest {
             final Throwable thrown = catchThrowable(() -> client.execute(call, statuses, true));
 
             assertThat(thrown)
-                    .isInstanceOf(NullPointerException.class)
-                    .hasMessageContaining("expectedStatuses element");
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("expectedStatuses must not contain null elements");
         }
     }
 

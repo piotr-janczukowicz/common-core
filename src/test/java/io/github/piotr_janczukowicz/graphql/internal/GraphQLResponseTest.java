@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.graphql.GraphQLError;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -116,9 +117,10 @@ class GraphQLResponseTest {
         final GraphQLResponse response =
                 read("{\"errors\":[{\"message\":\"m\",\"extensions\":{\"nested\":{\"a\":1}}}]}");
         final Map<String, Object> extensions = response.errors().getFirst().extensions();
+        final Map<String, Object> inner = (Map<String, Object>) extensions.get("nested");
 
         final Throwable top = catchThrowable(() -> extensions.put("x", 1));
-        final Throwable nested = catchThrowable(() -> ((Map<String, Object>) extensions.get("nested")).clear());
+        final Throwable nested = catchThrowable(inner::clear);
 
         assertSoftly(softly -> {
             softly.assertThat(top).isInstanceOf(UnsupportedOperationException.class);
@@ -159,7 +161,7 @@ class GraphQLResponseTest {
 
         final Throwable thrown = catchThrowable(response::requireData);
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("the response has no data");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessage("the response has no data");
     }
 
     @Test
@@ -168,7 +170,7 @@ class GraphQLResponseTest {
 
         final Throwable thrown = catchThrowable(response::requireData);
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessage("the response has no data");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessage("the response has no data");
     }
 
     @Test
@@ -176,7 +178,7 @@ class GraphQLResponseTest {
         final Throwable thrown = catchThrowable(() -> read("not json"));
 
         assertThat(thrown)
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessage("the response body is not valid JSON")
                 .hasCauseInstanceOf(JacksonException.class);
     }

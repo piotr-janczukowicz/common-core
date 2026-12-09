@@ -284,7 +284,7 @@ class JacksonJsonCodecTest {
 
         final Throwable thrown = catchThrowable(() -> codec.decode(json, HostileKeyPayload.class));
 
-        assertThat(thrown).message().doesNotContain("\n").contains("x?y");
+        assertThat(thrown).message().doesNotContain("\n").contains("x y");
     }
 
     record HostileKeyPayload(Map<String, Integer> m) {}

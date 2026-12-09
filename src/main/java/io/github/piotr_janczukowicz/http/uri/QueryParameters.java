@@ -1,17 +1,17 @@
 package io.github.piotr_janczukowicz.http.uri;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoNullElements;
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoNullValues;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
-import java.time.temporal.Temporal;
+import io.github.piotr_janczukowicz.util.MapUtils;
+import io.github.piotr_janczukowicz.util.internal.WireValues;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,14 +20,20 @@ import org.jspecify.annotations.Nullable;
  *
  * <ul>
  *   <li>a value that is {@code null} is left out;
- *   <li>a list is joined with commas, an empty list is left out, and a list that holds {@code null} is refused;
- *   <li>a repeated list becomes one value per item, sent as {@code name=a&name=b}: an item that is {@code null} is left
- *       out, and a list that is empty or holds only {@code null} is left out;
- *   <li>a map becomes one {@code name[key]=value} parameter per entry, and an entry whose value is {@code null} is left
- *       out;
+ *   <li>a value, an item of a list and a value of a map is one of the scalars {@link CharSequence}, {@link Number},
+ *       {@link Boolean}, {@link java.time.Instant}, {@link java.time.LocalDate} and {@link java.time.OffsetDateTime},
+ *       sent as its {@code toString()}; any other type is refused;
+ *   <li>an enum constant is refused unless a {@code toValue} function gives its wire value;
+ *   <li>a list is joined with commas, and an empty list is left out;
+ *   <li>a repeated list becomes one value per item, sent as {@code name=a&name=b}, and an empty one is left out;
+ *   <li>a map becomes one {@code name[key]=value} parameter per entry;
+ *   <li>a list that holds {@code null}, and a map that holds a {@code null} key or value, is refused;
  *   <li>a parameter name must not be blank;
  *   <li>a name added again replaces the earlier value.
  * </ul>
+ *
+ * <p>Path segments and GraphQL variables and arguments take the same scalars and refuse enum constants and {@code null}
+ * items the same way.
  *
  * <p>{@link #buildValues()} gives every parameter as a list of values, for a request that sends a repeated parameter
  * once per value. {@link #build()} gives one value per name, and refuses a repeated parameter that holds more than one
@@ -41,7 +47,7 @@ public final class QueryParameters {
     private static final String NAME = "name";
     private static final String TO_VALUE = "toValue";
     private static final int SINGLE_VALUE = 1;
-    private static final String WIRE_VALUE_SUFFIX = " wire value";
+    private static final String LABEL = "query parameter ";
 
     // a String per single parameter, an unmodifiable List<String> per repeated one, in the order they were added
     private final Map<String, Object> query = new LinkedHashMap<>();
@@ -91,26 +97,19 @@ public final class QueryParameters {
     }
 
     /**
-     * Adds a value with its {@code String.valueOf}. The accepted types are {@link Number}, {@link Boolean},
-     * {@link java.time.temporal.Temporal} (a date or an instant) and {@link CharSequence}.
+     * Adds a scalar value as its text.
      *
      * @param name the parameter name
-     * @param value the value, or {@code null} to leave it out
+     * @param value the value, one of the scalars this class lists, or {@code null} to leave it out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is blank, or {@code value} has another type
+     * @throws IllegalArgumentException if {@code name} is blank, or {@code value} is an enum constant or has another
+     *     type
      */
     public QueryParameters value(final String name, final @Nullable Object value) {
         requireNotBlank(name, NAME);
         if (value != null) {
-            if (!(value instanceof Number
-                    || value instanceof Boolean
-                    || value instanceof Temporal
-                    || value instanceof CharSequence)) {
-                throw new IllegalArgumentException("query parameter " + name + " has unsupported type "
-                        + value.getClass().getName());
-            }
-            query.put(name, String.valueOf(value));
+            query.put(name, WireValues.text(label(name), value));
         }
         return this;
     }
@@ -131,26 +130,26 @@ public final class QueryParameters {
         requireNotBlank(name, NAME);
         requireNonNull(toValue, TO_VALUE);
         if (value != null) {
-            query.put(name, String.valueOf(requireNonNull(toValue.apply(value), name + WIRE_VALUE_SUFFIX)));
+            query.put(name, String.valueOf(WireValues.mapped(label(name), value, toValue)));
         }
         return this;
     }
 
     /**
-     * Adds a list, its items joined with commas.
+     * Adds a list, the text of its items joined with commas.
      *
      * @param name the parameter name
-     * @param values the items, or {@code null} to leave the parameter out
+     * @param values the items, each one of the scalars this class lists, or {@code null} to leave the parameter out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if {@code name} is blank
-     * @throws IllegalArgumentException if {@code values} holds {@code null}
+     * @throws IllegalArgumentException if {@code values} holds {@code null}, an enum constant or an item of another
+     *     type
      */
     public QueryParameters list(final String name, final @Nullable List<?> values) {
         requireNotBlank(name, NAME);
         if (values != null && !values.isEmpty()) {
-            requireNoNullElements(values, name);
-            query.put(name, values.stream().map(String::valueOf).collect(Collectors.joining(",")));
+            query.put(name, String.join(",", texts(name, values)));
         }
         return this;
     }
@@ -172,61 +171,52 @@ public final class QueryParameters {
         requireNotBlank(name, NAME);
         requireNonNull(toValue, TO_VALUE);
         if (values != null && !values.isEmpty()) {
-            requireNoNullElements(values, name);
-            query.put(
-                    name,
-                    values.stream()
-                            .map(item -> requireNonNull(toValue.apply(item), name + WIRE_VALUE_SUFFIX))
-                            .map(String::valueOf)
-                            .collect(Collectors.joining(",")));
+            query.put(name, String.join(",", wired(name, values, toValue)));
         }
         return this;
     }
 
     /**
-     * Adds a hash as {@code name[key]=value}, one parameter per entry.
+     * Adds a hash as {@code name[key]=value}, one parameter per entry, each value as its text.
      *
      * @param name the parameter name
-     * @param values the entries, or {@code null} to leave the parameter out; an entry whose value is {@code null} is
-     *     left out
+     * @param values the entries, each value one of the scalars this class lists, or {@code null} to leave the parameter
+     *     out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if {@code name} is blank
      * @throws NullPointerException if a key is {@code null}
+     * @throws IllegalArgumentException if a value is {@code null}, an enum constant or of another type
      */
     public QueryParameters map(final String name, final @Nullable Map<String, ?> values) {
         requireNotBlank(name, NAME);
         if (values != null) {
-            values.forEach((key, item) -> {
+            final String label = label(name);
+            requireNoNullValues(values, label).forEach((key, item) -> {
                 requireNonNull(key, name + " key");
-                if (item != null) {
-                    query.put(name + "[" + key + "]", String.valueOf(item));
-                }
+                query.put(name + "[" + key + "]", WireValues.text(label, item));
             });
         }
         return this;
     }
 
     /**
-     * Adds a list sent once per item, as {@code name=a&name=b}, each item with its {@code String.valueOf}. Only
-     * {@link #buildValues()} keeps more than one value.
+     * Adds a list sent once per item, as {@code name=a&name=b}, each item as its text. Only {@link #buildValues()}
+     * keeps more than one value.
      *
      * @param name the parameter name
-     * @param values the items, or {@code null} to leave the parameter out; an item that is {@code null} is left out,
-     *     and the parameter is left out when no item is left
+     * @param values the items, each one of the scalars this class lists, or {@code null} to leave the parameter out; an
+     *     empty list is left out
      * @return this builder
      * @throws NullPointerException if {@code name} is {@code null}
      * @throws IllegalArgumentException if {@code name} is blank
+     * @throws IllegalArgumentException if {@code values} holds {@code null}, an enum constant or an item of another
+     *     type
      */
     public QueryParameters repeated(final String name, final @Nullable List<?> values) {
         requireNotBlank(name, NAME);
         if (values != null) {
-            putRepeated(
-                    name,
-                    values.stream()
-                            .filter(Objects::nonNull)
-                            .map(String::valueOf)
-                            .toList());
+            putRepeated(name, texts(name, values));
         }
         return this;
     }
@@ -236,13 +226,13 @@ public final class QueryParameters {
      * {@link #buildValues()} keeps more than one value.
      *
      * @param name the parameter name
-     * @param values the constants, or {@code null} to leave the parameter out; an item that is {@code null} is left
-     *     out, and the parameter is left out when no item is left
+     * @param values the constants, or {@code null} to leave the parameter out; an empty list is left out
      * @param toValue gives the value of a constant
      * @param <E> the enum type
      * @return this builder
      * @throws NullPointerException if {@code name} or {@code toValue} is {@code null}
      * @throws IllegalArgumentException if {@code name} is blank
+     * @throws IllegalArgumentException if {@code values} holds {@code null}
      * @throws NullPointerException if {@code toValue} returns {@code null} for an item
      */
     public <E> QueryParameters repeated(
@@ -250,12 +240,7 @@ public final class QueryParameters {
         requireNotBlank(name, NAME);
         requireNonNull(toValue, TO_VALUE);
         if (values != null) {
-            putRepeated(
-                    name,
-                    values.stream()
-                            .filter(Objects::nonNull)
-                            .map(item -> wired(name, item, toValue))
-                            .toList());
+            putRepeated(name, wired(name, values, toValue));
         }
         return this;
     }
@@ -273,7 +258,7 @@ public final class QueryParameters {
             // every value is a String until a repeated parameter is added
             @SuppressWarnings("unchecked")
             final Map<String, String> single = (Map<String, String>) (Map<String, ?>) query;
-            return Collections.unmodifiableMap(new LinkedHashMap<>(single));
+            return MapUtils.copyOfWithNullValues(single, "query");
         }
         final Map<String, String> single = new LinkedHashMap<>();
         query.forEach((name, value) -> single.put(name, oneValue(name, value)));
@@ -305,8 +290,8 @@ public final class QueryParameters {
         }
         final List<String> values = values(value);
         if (values.size() > SINGLE_VALUE) {
-            throw new IllegalStateException("query parameter " + name + " holds " + values.size()
-                    + " values; take buildValues() to send it once per value");
+            throw new IllegalStateException(
+                    label(name) + " holds " + values.size() + " values; take buildValues() to send it once per value");
         }
         return values.getFirst();
     }
@@ -317,7 +302,20 @@ public final class QueryParameters {
         return value instanceof String text ? List.of(text) : (List<String>) value;
     }
 
-    private static <E> String wired(final String name, final E value, final Function<E, ?> toValue) {
-        return String.valueOf(requireNonNull(toValue.apply(value), name + WIRE_VALUE_SUFFIX));
+    private static String label(final String name) {
+        return LABEL + name;
+    }
+
+    private static List<String> texts(final String name, final List<?> values) {
+        final String label = label(name);
+        return requireNoNullElements(values, label).stream()
+                .map(item -> WireValues.text(label, item))
+                .toList();
+    }
+
+    private static <E> List<String> wired(final String name, final List<E> values, final Function<E, ?> toValue) {
+        return WireValues.mappedItems(label(name), values, toValue).stream()
+                .map(String::valueOf)
+                .toList();
     }
 }

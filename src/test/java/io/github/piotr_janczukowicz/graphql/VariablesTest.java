@@ -6,12 +6,16 @@ import static org.assertj.core.api.Assertions.entry;
 
 import io.github.piotr_janczukowicz.json.OptionalNull;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
+import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 @UnitTest
@@ -186,19 +190,56 @@ class VariablesTest {
     }
 
     @Test
-    void value_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+    void value_shouldRefuseAnEnum_whenNoToValueIsGiven() {
         final Variables variables = Variables.builder();
 
         final Throwable thrown = catchThrowable(() -> variables.value("state", State.OPEN));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("state")
-                .hasMessageContaining("mapper");
+                .hasMessageContaining("variable state")
+                .hasMessageContaining("toValue");
     }
 
     @Test
-    void value_shouldRefuseAnEnum_whenAListHoldsOneAndNoMapperIsGiven() {
+    void value_shouldRefuseAnEnum_whenASetHoldsOneAndNoToValueIsGiven() {
+        final Variables variables = Variables.builder();
+        final Set<State> states = Set.of(State.OPEN);
+
+        final Throwable thrown = catchThrowable(() -> variables.value("states", states));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("variable states");
+    }
+
+    @Test
+    void value_shouldStoreAnUnmodifiableList_whenTheValueIsASet() {
+        final Map<String, Object> built =
+                Variables.builder().value("ids", Set.of("a")).build();
+
+        assertThat(built).containsExactly(entry("ids", List.of("a")));
+    }
+
+    @Test
+    void value_shouldStoreDatesTimesAndBigIntegersAsText_whenTheValuesAreScalars() {
+        final Map<String, Object> built = Variables.builder()
+                .value("since", Instant.parse("2024-05-01T10:15:30Z"))
+                .value("on", LocalDate.parse("2024-05-01"))
+                .value("size", new BigInteger("12345678901234567890"))
+                .value("days", List.of(LocalDate.parse("2024-05-02")))
+                .clearable("at", OptionalNull.of(OffsetDateTime.parse("2024-05-01T10:15:30+02:00")))
+                .build();
+
+        assertThat(built)
+                .containsExactly(
+                        entry("since", "2024-05-01T10:15:30Z"),
+                        entry("on", "2024-05-01"),
+                        entry("size", "12345678901234567890"),
+                        entry("days", List.of("2024-05-02")),
+                        entry("at", "2024-05-01T10:15:30+02:00"));
+    }
+
+    @Test
+    void value_shouldRefuseAnEnum_whenAListHoldsOneAndNoToValueIsGiven() {
         final Variables variables = Variables.builder();
 
         final Throwable thrown = catchThrowable(() -> variables.value("states", List.of(State.OPEN)));
@@ -207,7 +248,7 @@ class VariablesTest {
     }
 
     @Test
-    void clearable_shouldRefuseAnEnum_whenNoMapperIsGiven() {
+    void clearable_shouldRefuseAnEnum_whenNoToValueIsGiven() {
         final Variables variables = Variables.builder();
 
         final Throwable thrown = catchThrowable(() -> variables.clearable("state", OptionalNull.of(State.OPEN)));
@@ -244,16 +285,16 @@ class VariablesTest {
     }
 
     @Test
-    void value_shouldRejectANullMapper_whenTheValueIsNull() {
+    void value_shouldRejectANullToValue_whenTheValueIsNull() {
         final Variables variables = Variables.builder();
 
         final Throwable thrown = catchThrowable(() -> variables.value("a", null, null));
 
-        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("mapper");
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("toValue");
     }
 
     @Test
-    void value_shouldRejectANullResult_whenTheMapperReturnsNull() {
+    void value_shouldRejectANullResult_whenToValueReturnsNull() {
         final Variables variables = Variables.builder();
 
         final Throwable thrown = catchThrowable(() -> variables.value("state", State.OPEN, state -> null));
@@ -272,7 +313,7 @@ class VariablesTest {
     }
 
     @Test
-    void values_shouldRejectANullResult_whenTheMapperReturnsNull() {
+    void values_shouldRejectANullResult_whenToValueReturnsNull() {
         final Variables variables = Variables.builder();
         final List<State> values = List.of(State.OPEN);
 
@@ -282,7 +323,7 @@ class VariablesTest {
     }
 
     @Test
-    void clearable_shouldRejectANullResult_whenTheMapperReturnsNull() {
+    void clearable_shouldRejectANullResult_whenToValueReturnsNull() {
         final Variables variables = Variables.builder();
         final OptionalNull<State> value = OptionalNull.of(State.OPEN);
 

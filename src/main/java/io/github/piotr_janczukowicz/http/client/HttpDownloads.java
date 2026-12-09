@@ -102,9 +102,7 @@ final class HttpDownloads {
         try {
             IoUtils.copyAtMost(body, out, maxBytes);
         } catch (final BoundedReadLimitException limit) {
-            final ResponseTooLargeException tooLarge = new ResponseTooLargeException(limit.limit());
-            tooLarge.initCause(limit);
-            throw tooLarge;
+            throw new ResponseTooLargeException(limit);
         }
     }
 

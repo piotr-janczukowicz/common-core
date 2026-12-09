@@ -11,6 +11,9 @@ import java.util.List;
 import okhttp3.CertificatePinner;
 import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.jspecify.annotations.Nullable;
 
 final class OkHttpNetworks {
 
@@ -46,6 +49,18 @@ final class OkHttpNetworks {
         }
     }
 
+    // Answers only the proxy's own challenge: the response to a CONNECT, or to a request sent in the clear through the
+    // proxy. A 407 inside an established tunnel comes from the origin server and never gets the proxy credentials.
+    // A second 407 means the credentials were rejected; answering again would loop.
+    static @Nullable Request proxyAnswer(final Response response, final String credential) {
+        final Request request = response.request();
+        final boolean isProxyChallenge = "CONNECT".equals(request.method()) || !request.isHttps();
+        if (!isProxyChallenge || request.header(PROXY_AUTHORIZATION) != null) {
+            return null;
+        }
+        return request.newBuilder().header(PROXY_AUTHORIZATION, credential).build();
+    }
+
     @SuppressWarnings("java:S2637") // hasCredentials() guarantees both are set; requireNonNull never returns null.
     private static void applyProxy(final OkHttpClient.Builder builder, final HttpProxy proxy) {
         final Proxy.Type type =
@@ -57,16 +72,7 @@ final class OkHttpNetworks {
         if (proxy.hasCredentials()) {
             final String credential = Credentials.basic(
                     requireNonNull(proxy.username(), "username"), requireNonNull(proxy.password(), "password"));
-            builder.proxyAuthenticator((route, response) -> {
-                // A second 407 means the credentials were rejected; answering again would loop.
-                if (response.request().header(PROXY_AUTHORIZATION) != null) {
-                    return null;
-                }
-                return response.request()
-                        .newBuilder()
-                        .header(PROXY_AUTHORIZATION, credential)
-                        .build();
-            });
+            builder.proxyAuthenticator((route, response) -> proxyAnswer(response, credential));
         }
     }
 }

@@ -24,14 +24,12 @@ final class BoundedBodyReaders {
      * Reads {@code in} to its end, sizing the buffer from {@code expectedLength}; see
      * {@link IoUtils#readAllBounded(InputStream, long, long)}.
      *
-     * <p>A negative {@code maxBytes} is treated as {@code 0}. {@link IoUtils} itself still rejects negative limits.
-     *
      * @param in stream to drain; not closed
-     * @param maxBytes most bytes accepted; a negative value is treated as {@code 0}, so any byte is refused; capped at
-     *     {@link IoUtils#MAX_BUFFER_BYTES}
+     * @param maxBytes most bytes accepted, zero or positive; capped at {@link IoUtils#MAX_BUFFER_BYTES}
      * @param expectedLength announced body length, or a negative value when unknown; bounded by the limit
      * @return all bytes read
      * @throws ResponseTooLargeException if more than the effective limit of bytes are available
+     * @throws IllegalArgumentException if {@code maxBytes} is negative
      * @throws IOException if reading fails
      * @throws NullPointerException if {@code in} is {@code null}
      */
@@ -39,9 +37,9 @@ final class BoundedBodyReaders {
             throws IOException {
         requireNonNull(in, "in");
         try {
-            return IoUtils.readAllBounded(in, Math.max(maxBytes, 0L), expectedLength);
+            return IoUtils.readAllBounded(in, maxBytes, expectedLength);
         } catch (final BoundedReadLimitException exceeded) {
-            throw toResponseTooLarge(exceeded);
+            throw new ResponseTooLargeException(exceeded);
         }
     }
 
@@ -58,12 +56,6 @@ final class BoundedBodyReaders {
      */
     public static byte[] readAtMost(final InputStream in, final long maxBytes) throws IOException {
         requireNonNull(in, "in");
-        return in.readNBytes((int) Math.min(Math.max(maxBytes, 0L), IoUtils.MAX_BUFFER_BYTES));
-    }
-
-    private static ResponseTooLargeException toResponseTooLarge(final BoundedReadLimitException exceeded) {
-        final ResponseTooLargeException tooLarge = new ResponseTooLargeException(exceeded.limit());
-        tooLarge.initCause(exceeded);
-        return tooLarge;
+        return in.readNBytes((int) Math.clamp(maxBytes, 0L, IoUtils.MAX_BUFFER_BYTES));
     }
 }

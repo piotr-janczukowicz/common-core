@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.http;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoControlCharacters;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
@@ -102,22 +103,20 @@ public final class MultipartFormData {
          *
          * @param name field name
          * @param filename file name sent to the server
-         * @param contentType media type of the content
+         * @param mediaType media type of the content
          * @param content file content
          * @return this builder
          * @throws NullPointerException if an argument is {@code null}
-         * @throws IllegalArgumentException if {@code name}, {@code filename} or {@code contentType} is blank, or
-         *     {@code contentType} holds a line break
+         * @throws IllegalArgumentException if {@code name}, {@code filename} or {@code mediaType} is blank, or
+         *     {@code mediaType} holds a control character
          */
-        public Builder file(final String name, final String filename, final String contentType, final byte[] content) {
+        public Builder file(final String name, final String filename, final String mediaType, final byte[] content) {
             requireNotBlank(name, NAME);
             requireNotBlank(filename, "filename");
-            requireNotBlank(contentType, "contentType");
+            requireNotBlank(mediaType, "mediaType");
+            requireNoControlCharacters(mediaType, "mediaType");
             requireNonNull(content, "content");
-            if (contentType.indexOf('\r') >= 0 || contentType.indexOf('\n') >= 0) {
-                throw new IllegalArgumentException("contentType must not hold a line break");
-            }
-            parts.add(new Part(name, filename, contentType, content.clone()));
+            parts.add(new Part(name, filename, mediaType, content.clone()));
             return this;
         }
 
@@ -190,7 +189,7 @@ public final class MultipartFormData {
     private record Part(
             String name,
             @Nullable String filename,
-            @Nullable String contentType,
+            @Nullable String mediaType,
             byte[] content) {
 
         boolean contains(final byte[] marker) {
@@ -211,7 +210,7 @@ public final class MultipartFormData {
         private String headers() {
             final String disposition = "Content-Disposition: form-data; name=\"" + escaped(name) + "\""
                     + (filename == null ? "" : "; filename=\"" + escaped(filename) + "\"") + CRLF;
-            return disposition + (contentType == null ? "" : "Content-Type: " + contentType + CRLF);
+            return disposition + (mediaType == null ? "" : "Content-Type: " + mediaType + CRLF);
         }
 
         private static String escaped(final String text) {

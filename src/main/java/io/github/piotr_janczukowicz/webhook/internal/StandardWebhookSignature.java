@@ -5,12 +5,15 @@ import static io.github.piotr_janczukowicz.util.EncodingUtils.encodeBase64;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNegative;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.NumberUtils;
+import io.github.piotr_janczukowicz.util.internal.Hmac;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.OptionalLong;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -87,13 +90,11 @@ public final class StandardWebhookSignature {
         if (id == null || timestamp == null || signatures == null) {
             return Verdict.MISSING_HEADER;
         }
-        final long seconds;
-        try {
-            seconds = Long.parseLong(timestamp);
-        } catch (final NumberFormatException notANumber) {
+        final OptionalLong seconds = NumberUtils.parseLong(timestamp);
+        if (seconds.isEmpty()) {
             return Verdict.MALFORMED_HEADER;
         }
-        if (isOutsideTolerance(seconds)) {
+        if (isOutsideTolerance(seconds.getAsLong())) {
             return Verdict.STALE_TIMESTAMP;
         }
         final byte[] expected = signatureOf(id, timestamp, body);

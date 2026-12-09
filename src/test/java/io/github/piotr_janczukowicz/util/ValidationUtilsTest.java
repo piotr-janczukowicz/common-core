@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ValidationUtilsTest {
@@ -2089,6 +2090,26 @@ class ValidationUtilsTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"a\tb", "a\r\nb", "a\u0000b", "a\u007fb", "a\u009fb"})
+    void requireNoControlCharacters_shouldThrowIllegalArgumentException_whenValueHasAControlCharacter(
+            final String value) {
+        final Throwable thrown = catchThrowable(() -> ValidationUtils.requireNoControlCharacters(value, "mediaType"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("mediaType must not contain a control character");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "text/plain; charset=utf-8", "\u00a0\u2028\uD83D\uDE00"})
+    void requireNoControlCharacters_shouldReturnValue_whenValueHasNoControlCharacter(final String value) {
+        final String checked = ValidationUtils.requireNoControlCharacters(value, "mediaType");
+
+        assertThat(checked).isSameAs(value);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"a", "src/main/App.java", "a//b", "/a/", "...", ".hidden", "a/.b/c"})
     void requireSafePath_shouldReturnValue_whenPathIsSafe(final String path) {
         final String checked = ValidationUtils.requireSafePath(path, "path");
@@ -2111,7 +2132,7 @@ class ValidationUtilsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a\tb", "a\nb", "a\u007fb", "a\u0000b"})
+    @ValueSource(strings = {"a\tb", "a\nb", "a\u007fb", "a\u0000b", "a\u0085b"})
     void requireSafePath_shouldThrowIllegalArgumentException_whenPathHasAControlCharacter(final String path) {
         final Throwable thrown = catchThrowable(() -> ValidationUtils.requireSafePath(path, "path"));
 

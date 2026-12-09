@@ -9,10 +9,12 @@ import io.github.piotr_janczukowicz.graphql.Paging;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -67,7 +69,7 @@ public final class OperationSender {
      * @param <R> the result type
      * @return the mapped response
      * @throws IOException when the request fails
-     * @throws IllegalStateException when the response body is not valid JSON, or the response has no data
+     * @throws JsonDecodeException when the response body is not valid JSON, or the response has no data
      */
     public <R extends @Nullable Object> R send(final Planned<R> planned) throws IOException {
         final HttpResponse httpResponse = caller.send(call(planned));
@@ -91,6 +93,26 @@ public final class OperationSender {
     public <R extends @Nullable Object> Stream<R> pages(
             final Paging first, final @Nullable Integer maxPages, final Function<Paging, Planned<Connection<R>>> plan) {
         return PageWalk.stream(first, maxPages, paging -> send(plan.apply(paging)));
+    }
+
+    /**
+     * Passes the items of all pages of one connection to {@code consumer}, sending an operation per page on demand (see
+     * {@link PageWalk}).
+     *
+     * @param first the paging of the first page
+     * @param maxPages the most pages to read, or {@code null} for no limit
+     * @param plan plans the operation that reads one page
+     * @param consumer receives each item; a failure it throws is left alone
+     * @param <R> the item type
+     * @throws IOException when a request fails
+     */
+    public <R extends @Nullable Object> void forEach(
+            final Paging first,
+            final @Nullable Integer maxPages,
+            final Function<Paging, Planned<Connection<R>>> plan,
+            final Consumer<? super R> consumer)
+            throws IOException {
+        PageWalk.forEach(first, maxPages, paging -> send(plan.apply(paging)), consumer);
     }
 
     private String toJson(final Object value) {

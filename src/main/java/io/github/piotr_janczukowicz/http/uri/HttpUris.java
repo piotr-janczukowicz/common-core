@@ -215,7 +215,7 @@ public final class HttpUris {
         final String stripped = URI_TEMPLATE.matcher(uri).replaceAll("");
         final HttpUrl parsed = HttpUrl.parse(stripped);
         if (parsed == null) {
-            throw new IllegalArgumentException("uri must be an absolute HTTP(S) URL");
+            throw notAbsoluteHttpUrl(URI_ARG);
         }
         return parsed.uri();
     }
@@ -376,6 +376,16 @@ public final class HttpUris {
         return resolved;
     }
 
+    // The one wording for a value that must be an absolute HTTP(S) URL.
+    static HttpUrl requireHttpUrl(final URI uri, final String name) {
+        requireNonNull(uri, name);
+        final HttpUrl url = HttpUrl.get(uri);
+        if (url == null) {
+            throw notAbsoluteHttpUrl(name);
+        }
+        return url;
+    }
+
     private static @Nullable String authorityWithoutUserInfo(final URI uri) {
         final String host = uri.getHost();
         if (host != null) {
@@ -438,13 +448,8 @@ public final class HttpUris {
         query.forEach((name, values) -> values.forEach(value -> builder.addQueryParameter(name, value)));
     }
 
-    private static HttpUrl requireHttpUrl(final URI uri, final String name) {
-        requireNonNull(uri, name);
-        final HttpUrl url = HttpUrl.get(uri);
-        if (url == null) {
-            throw new IllegalArgumentException(name + " must be an absolute HTTP(S) URL");
-        }
-        return url;
+    private static IllegalArgumentException notAbsoluteHttpUrl(final String name) {
+        return new IllegalArgumentException(name + " must be an absolute HTTP(S) URL");
     }
 
     private static boolean isLoopbackIpv6(final String literal) {

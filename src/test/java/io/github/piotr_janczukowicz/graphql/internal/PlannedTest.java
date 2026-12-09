@@ -3,6 +3,7 @@ package io.github.piotr_janczukowicz.graphql.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class PlannedTest {
 
         final Throwable thrown = catchThrowable(() -> planned.map(MAPPER.readTree("{\"viewer\":null}")));
 
-        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("query.viewer");
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class).hasMessageContaining("query.viewer");
     }
 
     @Test

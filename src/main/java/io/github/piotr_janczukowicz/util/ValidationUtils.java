@@ -38,8 +38,6 @@ public final class ValidationUtils {
     private static final String MUST_BE_AT_MOST = "must be at most ";
     private static final String MUST_BE_POSITIVE = "must be positive";
     private static final String MUST_NOT_BE_EMPTY = "must not be empty";
-    private static final char FIRST_PRINTABLE = ' ';
-    private static final char DELETE = 127;
     private static final String CURRENT_SEGMENT = ".";
     private static final String PARENT_SEGMENT = "..";
 
@@ -1047,10 +1045,28 @@ public final class ValidationUtils {
     }
 
     /**
+     * Requires {@code value} to hold no ISO control character: no character for which
+     * {@link Character#isISOControl(char)} is {@code true}, such as a line feed, a tab or an escape.
+     *
+     * <p>{@code null} passes and is returned unchanged.
+     *
+     * @param value text to check, or {@code null}
+     * @param fieldName name of the checked value, used in the exception message
+     * @return {@code value}
+     * @throws IllegalArgumentException if {@code value} holds a control character
+     */
+    public static @Nullable String requireNoControlCharacters(@Nullable final String value, final String fieldName) {
+        if (value != null && value.chars().anyMatch(Character::isISOControl)) {
+            throw invalid(fieldName, "must not contain a control character");
+        }
+        return value;
+    }
+
+    /**
      * Requires {@code value} to be a non-blank path with no control character and no {@code .} or {@code ..} segment.
      *
-     * <p>A control character is one below {@code U+0020}, or {@code U+007F}. Segments are the parts between slashes;
-     * empty segments are allowed here, see {@link #requireFilePath(String, String)}.
+     * <p>A control character is one that {@link #requireNoControlCharacters(String, String)} refuses. Segments are the
+     * parts between slashes; empty segments are allowed here, see {@link #requireFilePath(String, String)}.
      *
      * <p>This is not a complete URL-path check. It does not look at percent-encoded dot segments such as
      * {@code %2e%2e}, a backslash, {@code ?} or {@code #}. A caller that puts the value into a URL still encodes it.
@@ -1064,12 +1080,7 @@ public final class ValidationUtils {
      */
     public static String requireSafePath(@Nullable final String value, final String fieldName) {
         final String checked = requireNotBlank(value, fieldName);
-        for (int index = 0; index < checked.length(); index++) {
-            final char character = checked.charAt(index);
-            if (character < FIRST_PRINTABLE || character == DELETE) {
-                throw invalid(fieldName, "must not contain a control character");
-            }
-        }
+        requireNoControlCharacters(checked, fieldName);
         for (final String segment : checked.split("/", -1)) {
             if (CURRENT_SEGMENT.equals(segment) || PARENT_SEGMENT.equals(segment)) {
                 throw invalid(fieldName, "must not have a . or .. segment: " + checked);
@@ -1236,7 +1247,7 @@ public final class ValidationUtils {
      * @return {@code true} if {@code duration} is missing or not positive
      */
     public static boolean isNonPositive(@Nullable final Duration duration) {
-        return duration == null || duration.isNegative() || duration.isZero();
+        return !isPositive(duration);
     }
 
     /**
@@ -1246,7 +1257,7 @@ public final class ValidationUtils {
      * @return {@code true} if {@code duration} is positive
      */
     public static boolean isPositive(@Nullable final Duration duration) {
-        return duration != null && !duration.isNegative() && !duration.isZero();
+        return duration != null && duration.isPositive();
     }
 
     /**

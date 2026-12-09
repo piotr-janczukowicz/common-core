@@ -26,7 +26,10 @@ import org.jspecify.annotations.Nullable;
  * finishes, which the inactivity-based {@code responseTimeout} cannot. {@link Duration#ZERO} (the default) means no
  * overall deadline; it must not be negative. Redirects are not followed by the transport, so each redirect hop is a
  * separate call with its own deadline. When it expires the call fails with an {@link java.io.InterruptedIOException}
- * whose message is {@code timeout}; a retrying transport treats that as a deadline and does not retry it.
+ * whose message is {@code timeout}; a retrying transport treats that as a deadline and does not retry it. Without a
+ * deadline, a server that sends a byte just before each {@code responseTimeout} runs out can hold the calling thread
+ * for as long as it likes, so set one when the server is not trusted. It also limits streamed bodies and downloads, so
+ * choose it for the longest body the caller expects.
  *
  * <p>Every timeout must fit OkHttp's limit of {@link Integer#MAX_VALUE} milliseconds (about 24.8 days); a longer one is
  * rejected here instead of when the transport is created.

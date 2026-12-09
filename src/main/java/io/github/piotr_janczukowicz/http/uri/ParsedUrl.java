@@ -52,11 +52,35 @@ public final class ParsedUrl {
      * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL
      */
     public static ParsedUrl of(final URI uri) {
-        final ParsedUrl parsed = parse(uri);
-        if (parsed == null) {
-            throw new IllegalArgumentException("uri must be an absolute http or https URL");
-        }
-        return parsed;
+        return of(uri, "uri");
+    }
+
+    /**
+     * Parsed form of {@code uri}.
+     *
+     * @param uri absolute HTTP(S) URI
+     * @param name name of {@code uri}, used in the exception messages
+     * @return parsed URL
+     * @throws NullPointerException if {@code uri} is {@code null}
+     * @throws IllegalArgumentException if {@code uri} is not an absolute HTTP(S) URL
+     */
+    public static ParsedUrl of(final URI uri, final String name) {
+        return new ParsedUrl(HttpUris.requireHttpUrl(uri, name));
+    }
+
+    /**
+     * This URL with the query parameter {@code name} set to {@code value}: an existing parameter of that name is
+     * removed and the new one is appended to the end of the query.
+     *
+     * @param name the decoded name of the parameter
+     * @param value the decoded value, which is encoded here
+     * @return the URL with the parameter set
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public ParsedUrl withQueryValue(final String name, final String value) {
+        requireNonNull(name, "name");
+        requireNonNull(value, "value");
+        return new ParsedUrl(url.newBuilder().setQueryParameter(name, value).build());
     }
 
     /**

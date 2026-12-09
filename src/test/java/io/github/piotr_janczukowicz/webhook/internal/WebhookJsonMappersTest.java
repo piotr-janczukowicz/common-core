@@ -127,8 +127,10 @@ class WebhookJsonMappersTest {
         final Map<?, ?> payload = mapper.convertValue(mapper.readTree("{\"a\":{\"b\":[1]}}"), Map.class);
 
         final Map<?, ?> nested = (Map<?, ?>) payload.get("a");
+        final List<?> numbers = (List<?>) nested.get("b");
+
         final Throwable thrown = catchThrowable(() -> nested.remove("b"));
-        final Throwable items = catchThrowable(() -> ((List<?>) nested.get("b")).clear());
+        final Throwable items = catchThrowable(numbers::clear);
 
         assertThat(thrown).isInstanceOf(UnsupportedOperationException.class);
         assertThat(items).isInstanceOf(UnsupportedOperationException.class);

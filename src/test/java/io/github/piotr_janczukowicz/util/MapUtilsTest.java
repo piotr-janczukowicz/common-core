@@ -45,6 +45,69 @@ class MapUtilsTest {
     }
 
     @Test
+    void copyOf_shouldThrowWithTheName_whenValuesHasANullValue() {
+        final Map<String, String> values = new HashMap<>();
+        values.put("a", null);
+
+        final Throwable thrown = catchThrowable(() -> MapUtils.copyOf(values, "labels"));
+
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("labels must not contain null values");
+    }
+
+    @Test
+    void copyOf_shouldThrowWithTheName_whenValuesHasANullKey() {
+        final Map<String, String> values = new HashMap<>();
+        values.put(null, "a");
+
+        final Throwable thrown = catchThrowable(() -> MapUtils.copyOf(values, "labels"));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessage("labels must not contain null keys");
+    }
+
+    @Test
+    void copyOfWithNullValues_shouldKeepTheOrderAndTheNulls_whenValuesHasThem() {
+        final Map<String, @Nullable Object> values = new LinkedHashMap<>();
+        values.put("z", 1);
+        values.put("a", null);
+
+        final Map<String, @Nullable Object> copy = MapUtils.copyOfWithNullValues(values, "values");
+
+        assertSoftly(softly -> {
+            softly.assertThat(copy).containsExactly(entry("z", 1), entry("a", null));
+            softly.assertThat(catchThrowable(copy::clear)).isInstanceOf(UnsupportedOperationException.class);
+        });
+    }
+
+    @Test
+    void copyOfWithNullValues_shouldThrowWithTheName_whenValuesIsNull() {
+        final Throwable thrown = catchThrowable(() -> MapUtils.copyOfWithNullValues(null, "labels"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("labels");
+    }
+
+    @Test
+    void deepCopyOf_shouldCopyNestedMaps_whenValuesHoldsOne() {
+        final Map<String, @Nullable Object> nested = new LinkedHashMap<>();
+        nested.put("b", null);
+        final Map<String, Object> values = new LinkedHashMap<>();
+        values.put("a", nested);
+
+        final Map<String, Object> copy = MapUtils.deepCopyOf(values, "values");
+        nested.put("c", 2);
+
+        assertThat(copy).extractingByKey("a", MAP).containsExactly(entry("b", null));
+    }
+
+    @Test
+    void deepCopyOf_shouldThrowWithTheName_whenValuesIsNull() {
+        final Throwable thrown = catchThrowable(() -> MapUtils.deepCopyOf(null, "labels"));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("labels");
+    }
+
+    @Test
     void copyWithNullValues_shouldKeepTheOrderAndTheNulls_whenValuesHasThem() {
         final Map<String, Object> values = new LinkedHashMap<>();
         values.put("z", 1);
@@ -203,17 +266,17 @@ class MapUtilsTest {
     }
 
     @Test
-    void copyNonNull_shouldReturnAnEmptyCollection_whenValuesIsNull() {
-        final Map<String, String> copy = MapUtils.copyNonNull(null);
+    void copyOrEmpty_shouldReturnAnEmptyCollection_whenValuesIsNull() {
+        final Map<String, String> copy = MapUtils.copyOrEmpty(null);
 
         assertThat(copy).isEmpty();
     }
 
     @Test
-    void copyNonNull_shouldReturnACopy_whenValuesIsGiven() {
+    void copyOrEmpty_shouldReturnACopy_whenValuesIsGiven() {
         final Map<String, String> values = new HashMap<>(Map.of("a", "b"));
 
-        final Map<String, String> copy = MapUtils.copyNonNull(values);
+        final Map<String, String> copy = MapUtils.copyOrEmpty(values);
 
         assertThat(copy).isEqualTo(values).isNotSameAs(values);
     }

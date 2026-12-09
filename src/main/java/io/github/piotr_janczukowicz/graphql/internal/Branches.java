@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.graphql.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.MapUtils;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -29,9 +30,7 @@ public final class Branches {
      * @return the table; both maps are copied
      */
     public static Branches of(final Map<Class<?>, Branch> branches, final Map<Class<?>, Set<Class<?>>> possibleTypes) {
-        return new Branches(
-                Map.copyOf(requireNonNull(branches, "branches")),
-                Map.copyOf(requireNonNull(possibleTypes, "possibleTypes")));
+        return new Branches(MapUtils.copyOf(branches, "branches"), MapUtils.copyOf(possibleTypes, "possibleTypes"));
     }
 
     /**

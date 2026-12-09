@@ -39,6 +39,13 @@ class DecodeMessageTest {
     }
 
     @Test
+    void of_shouldReplaceBidirectionalMarks_whenTheEventNameHasThem() {
+        final String message = DecodeMessage.of("push\u202Eevil\u200B", "the body is empty");
+
+        assertThat(message).isEqualTo("Cannot decode webhook event 'push evil ': the body is empty");
+    }
+
+    @Test
     void of_shouldCutTheEventName_whenItIsLongAndHasALineBreak() {
         final String header = "a".repeat(60) + "\n" + "b".repeat(70_000);
 
@@ -46,7 +53,7 @@ class DecodeMessageTest {
 
         assertThat(message)
                 .isEqualTo("Cannot decode webhook event '" + "a".repeat(60) + " " + "b".repeat(39)
-                        + "': the body is empty");
+                        + "... [truncated]': the body is empty");
     }
 
     @Test
@@ -60,7 +67,7 @@ class DecodeMessageTest {
     void eventName_shouldBePrintableAndLimited_whenTheHeaderIsHostile() {
         final String name = DecodeMessage.eventName("x\n" + "y".repeat(500));
 
-        assertThat(name).isEqualTo("x " + "y".repeat(98));
+        assertThat(name).isEqualTo("x " + "y".repeat(98) + "... [truncated]");
     }
 
     @Test

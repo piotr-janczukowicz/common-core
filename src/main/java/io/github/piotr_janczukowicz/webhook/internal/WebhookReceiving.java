@@ -3,6 +3,9 @@ package io.github.piotr_janczukowicz.webhook.internal;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonEmpty;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.ListUtils;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -29,6 +32,8 @@ import org.slf4j.Logger;
  * @param <E> the root type of the vendor's events
  */
 public final class WebhookReceiving<V, E> {
+
+    private static final String PARAM_HEADER = "header";
 
     private final WebhookDecoding<E> decoding;
     private final String eventHeader;
@@ -62,7 +67,7 @@ public final class WebhookReceiving<V, E> {
             final Logger log) {
         this.decoding = requireNonNull(decoding, "decoding");
         this.eventHeader = requireNonNull(eventHeader, "eventHeader");
-        this.deliveryIdHeaders = List.copyOf(requireNonNull(deliveryIdHeaders, "deliveryIdHeaders"));
+        this.deliveryIdHeaders = ListUtils.copyOf(deliveryIdHeaders, "deliveryIdHeaders");
         this.verifiers = List.copyOf(requireNonEmpty(verifiers, "verifiers"));
         this.check = requireNonNull(check, "check");
         this.refusal = requireNonNull(refusal, "refusal");
@@ -80,7 +85,7 @@ public final class WebhookReceiving<V, E> {
      *     asked) or cannot be decoded, and the vendor's refusal exception when no verifier accepts
      */
     public DecodedDelivery<E> receive(final Function<String, @Nullable String> header, final byte[] body) {
-        requireNonNull(header, "header");
+        requireNonNull(header, PARAM_HEADER);
         requireNonNull(body, "body");
         final String eventName = header.apply(eventHeader);
         decoding.checkSize(eventName, body);
@@ -115,6 +120,26 @@ public final class WebhookReceiving<V, E> {
     }
 
     /**
+     * Reads one delivery from {@code body}, then verifies and decodes it as {@link #receive(Function, byte[])} does.
+     * The read stops at the first byte above the decoding's limit, so a sender cannot make it hold more than the limit
+     * in memory.
+     *
+     * @param header the value of a request header by its name, or {@code null} when absent
+     * @param body the raw request body, exactly as received; read to its end and not closed
+     * @return the decoded delivery with the value of the event header
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IOException if reading the body fails
+     * @throws RuntimeException the vendor's decode exception when the body is above the limit (before any verifier is
+     *     asked) or cannot be decoded, and the vendor's refusal exception when no verifier accepts
+     */
+    public DecodedDelivery<E> receive(final Function<String, @Nullable String> header, final InputStream body)
+            throws IOException {
+        requireNonNull(header, PARAM_HEADER);
+        requireNonNull(body, "body");
+        return receive(header, decoding.readBody(header.apply(eventHeader), body));
+    }
+
+    /**
      * The delivery id: the value of the first delivery-id header that is present.
      *
      * @param header the value of a request header by its name, or {@code null} when absent
@@ -122,7 +147,7 @@ public final class WebhookReceiving<V, E> {
      * @throws NullPointerException if {@code header} is {@code null}
      */
     public @Nullable String deliveryId(final Function<String, @Nullable String> header) {
-        requireNonNull(header, "header");
+        requireNonNull(header, PARAM_HEADER);
         for (final String name : deliveryIdHeaders) {
             final String id = header.apply(name);
             if (id != null) {

@@ -394,6 +394,9 @@ public abstract class AbstractHttpCaller {
      * <p>A {@code callTimeout} of the transport also limits the download; see {@link #stream(HttpCall,
      * HttpStreamHandler)}.
      *
+     * <p>The size of the body is not limited, so a server can fill the disk. When the server is not trusted, use
+     * {@link #download(HttpCall, Path, long)}.
+     *
      * @param call call to send
      * @param target destination file; its directory must exist
      * @return {@code target}

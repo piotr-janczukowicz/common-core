@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.piotr-janczukowicz</groupId>
     <artifactId>common-parent</artifactId>
-    <version>19</version>
+    <version>20</version>
     <relativePath/>
   </parent>
 
@@ -19,7 +19,7 @@
 
   <properties>
     <junit.parallel.enabled>true</junit.parallel.enabled>
-    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind --add-opens common.core/io.github.piotr_janczukowicz.testsupport.model=tools.jackson.databind --add-exports common.core/io.github.piotr_janczukowicz.webhook.internal=java.base</test.module.args>
+    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind --add-opens common.core/io.github.piotr_janczukowicz.testsupport.model=tools.jackson.databind --add-exports common.core/io.github.piotr_janczukowicz.util.internal=java.base</test.module.args>
   </properties>
 
   <dependencies>

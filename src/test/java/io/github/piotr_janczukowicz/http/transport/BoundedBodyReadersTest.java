@@ -79,20 +79,17 @@ class BoundedBodyReadersTest {
             softly.assertThat(thrown)
                     .isInstanceOfSatisfying(
                             ResponseTooLargeException.class,
-                            tooLarge -> softly.assertThat(tooLarge.maxBytes()).isEqualTo(20_000L));
+                            tooLarge -> softly.assertThat(tooLarge.limit()).isEqualTo(20_000L));
         });
     }
 
     @Test
-    void readAll_shouldClampToZeroAndRefuseAnyByte_whenMaxBytesIsNegative() {
+    void readAll_shouldThrowIllegalArgumentException_whenMaxBytesIsNegative() {
         final InputStream body = new ByteArrayInputStream(new byte[] {7});
 
         final Throwable thrown = catchThrowable(() -> BoundedBodyReaders.readAll(body, -1, -1));
 
-        assertThat(thrown)
-                .isInstanceOfSatisfying(
-                        ResponseTooLargeException.class,
-                        tooLarge -> assertThat(tooLarge.maxBytes()).isZero());
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxBytes");
     }
 
     @Test

@@ -15,6 +15,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class StringUtils {
 
+    private static final String TRUNCATION_MARKER = "... [truncated]";
+
     private StringUtils() {
         throw new UnsupportedOperationException("Utility class");
     }
@@ -116,5 +118,55 @@ public final class StringUtils {
         }
         final int end = Character.isHighSurrogate(text.charAt(maxChars - 1)) ? maxChars - 1 : maxChars;
         return text.substring(0, end);
+    }
+
+    /**
+     * {@code text} made safe for an exception message or a log line: every character that could forge a log line,
+     * inject an escape sequence or reorder the display is replaced by a space, and text longer than {@code maxChars} is
+     * cut and ends with {@code "... [truncated]"}.
+     *
+     * <p>The replaced characters are the ISO control characters (see {@link Character#isISOControl(char)}), the zero
+     * width and bidirectional marks U+200B to U+200F, the line and paragraph separators and bidirectional embeddings
+     * U+2028 to U+202E, the invisible operators and bidirectional isolates U+2060 to U+2069 and the byte order mark
+     * U+FEFF. Each {@code char} is checked on its own, so a surrogate pair passes through unchanged.
+     *
+     * <p>The cut keeps at most {@code maxChars} characters of {@code text}, never inside a surrogate pair, so the
+     * marker comes on top of the limit and the result can be longer than {@code maxChars}.
+     *
+     * @param text untrusted text
+     * @param maxChars the most characters of {@code text} to keep, positive
+     * @return {@code text} itself if it holds nothing to replace and fits, otherwise the cleaned and cut copy
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IllegalArgumentException if {@code maxChars} is not positive
+     */
+    public static String printable(final String text, final int maxChars) {
+        requireNonNull(text, "text");
+        requirePositive(maxChars, "maxChars");
+        final int length = text.length();
+        int index = 0;
+        while (index < length && !isUnprintable(text.charAt(index))) {
+            index++;
+        }
+        final String cleaned;
+        if (index == length) {
+            cleaned = text;
+        } else {
+            final char[] characters = text.toCharArray();
+            for (; index < length; index++) {
+                if (isUnprintable(characters[index])) {
+                    characters[index] = ' ';
+                }
+            }
+            cleaned = new String(characters);
+        }
+        return length <= maxChars ? cleaned : limited(cleaned, maxChars) + TRUNCATION_MARKER;
+    }
+
+    private static boolean isUnprintable(final char character) {
+        return Character.isISOControl(character)
+                || (character >= '\u200B' && character <= '\u200F')
+                || (character >= '\u2028' && character <= '\u202E')
+                || (character >= '\u2060' && character <= '\u2069')
+                || character == '\uFEFF';
     }
 }

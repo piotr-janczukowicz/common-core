@@ -88,6 +88,16 @@ class StandardWebhookSignatureTest {
         assertThat(at(SENT).verify(ID, "yesterday", SIGNATURE, BODY)).isEqualTo(Verdict.MALFORMED_HEADER);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"+1614265330", "١٦١٤٢٦٥٣٣٠"})
+    void verify_shouldRefuse_whenTheTimestampIsNotAsciiDigits(final String timestamp) {
+        final StandardWebhookSignature signature = at(SENT);
+
+        final Verdict verdict = signature.verify(ID, timestamp, SIGNATURE, BODY);
+
+        assertThat(verdict).isEqualTo(Verdict.MALFORMED_HEADER);
+    }
+
     @Test
     void verify_shouldRefuse_whenTheTimestampIsOlderOrNewerThanTheTolerance() {
         final Duration past = StandardWebhookSignature.DEFAULT_TOLERANCE.plusSeconds(1);

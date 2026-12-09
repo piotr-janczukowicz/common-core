@@ -2,21 +2,16 @@ package io.github.piotr_janczukowicz.http.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.util.internal.Hmac;
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.HexFormat;
-import javax.crypto.KeyGenerator;
-import javax.crypto.Mac;
-import javax.crypto.SecretKey;
 
 public final class Digests {
 
-    private static final String MAC_ALGORITHM = "HmacSHA256";
-
     // Random for each process and never written out: a digest that leaks into a log or an event cannot be matched
     // against guessed credentials by anyone who does not hold this key.
-    private static final SecretKey PROCESS_KEY = newKey(MAC_ALGORITHM);
+    private static final Hmac PROCESS_HMAC = Hmac.of(newKey(), Hmac.SHA_256);
 
     private Digests() {
         throw new UnsupportedOperationException("Utility class");
@@ -34,24 +29,13 @@ public final class Digests {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public static String keyedSha256Hex(final String value) {
-        return keyedHex(requireNonNull(value, "value"), MAC_ALGORITHM);
+        return HexFormat.of()
+                .formatHex(PROCESS_HMAC.compute(requireNonNull(value, "value").getBytes(StandardCharsets.UTF_8)));
     }
 
-    static SecretKey newKey(final String algorithm) {
-        try {
-            return KeyGenerator.getInstance(algorithm).generateKey();
-        } catch (final NoSuchAlgorithmException unavailable) {
-            throw new IllegalStateException(algorithm + " is not available", unavailable);
-        }
-    }
-
-    static String keyedHex(final String value, final String algorithm) {
-        try {
-            final Mac mac = Mac.getInstance(algorithm);
-            mac.init(PROCESS_KEY);
-            return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (final GeneralSecurityException unavailable) {
-            throw new IllegalStateException(algorithm + " is not available", unavailable);
-        }
+    private static byte[] newKey() {
+        final byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        return key;
     }
 }

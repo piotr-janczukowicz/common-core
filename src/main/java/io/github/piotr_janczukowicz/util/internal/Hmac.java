@@ -1,4 +1,4 @@
-package io.github.piotr_janczukowicz.webhook.internal;
+package io.github.piotr_janczukowicz.util.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonEmpty;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
@@ -17,10 +17,10 @@ import org.jspecify.annotations.Nullable;
  * whose {@code Mac} cannot be cloned is detected once, when the HMAC is built; every call then gets a fresh, freshly
  * keyed {@code Mac} instead.
  */
-final class Hmac {
+public final class Hmac {
 
-    /** The algorithm of every webhook signature this package checks. */
-    static final String SHA_256 = "HmacSHA256";
+    /** The algorithm of every webhook signature and log digest. */
+    public static final String SHA_256 = "HmacSHA256";
 
     private final SecretKeySpec key;
     private final String algorithm;
@@ -44,7 +44,7 @@ final class Hmac {
      * @throws IllegalArgumentException if {@code key} is empty
      * @throws IllegalStateException if this JVM cannot compute {@code algorithm}
      */
-    static Hmac of(final byte[] key, final String algorithm) {
+    public static Hmac of(final byte[] key, final String algorithm) {
         requireNonEmpty(key, "key");
         requireNonNull(algorithm, "algorithm");
         final SecretKeySpec spec = new SecretKeySpec(key, algorithm);
@@ -60,7 +60,7 @@ final class Hmac {
      * @return the HMAC
      * @throws IllegalStateException if a {@code Mac} that was cloneable when the HMAC was built cannot be cloned
      */
-    byte[] compute(final byte[]... parts) {
+    public byte[] compute(final byte[]... parts) {
         final Mac mac = fresh();
         for (final byte[] part : parts) {
             mac.update(part);

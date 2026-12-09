@@ -1,6 +1,6 @@
 package io.github.piotr_janczukowicz.util;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNoNullElements;
 
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -19,10 +19,11 @@ public final class SetUtils {
      * @param name name of {@code values}, used in the exception message
      * @param <T> element type
      * @return an unmodifiable copy of {@code values}
-     * @throws NullPointerException if {@code values} is {@code null}, or has a {@code null} element
+     * @throws NullPointerException if {@code values} is {@code null}
+     * @throws IllegalArgumentException if {@code values} has a {@code null} element
      */
     public static <T> Set<T> copyOf(final Set<T> values, final String name) {
-        return Set.copyOf(requireNonNull(values, name));
+        return Set.copyOf(requireNoNullElements(values, name));
     }
 
     /**
@@ -49,7 +50,7 @@ public final class SetUtils {
      * @return an unmodifiable copy of {@code values}, or an empty set if {@code values} is {@code null}
      * @throws NullPointerException if {@code values} has a {@code null} element
      */
-    public static <T> Set<T> copyNonNull(@Nullable final Set<T> values) {
+    public static <T> Set<T> copyOrEmpty(@Nullable final Set<T> values) {
         if (values == null) {
             return Set.of();
         }

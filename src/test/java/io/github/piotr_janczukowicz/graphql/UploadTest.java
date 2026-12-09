@@ -85,6 +85,15 @@ class UploadTest {
     }
 
     @Test
+    void of_shouldRefuse_whenTheMediaTypeHoldsAControlCharacter() {
+        final byte[] content = {1};
+
+        final Throwable thrown = catchThrowable(() -> Upload.of("a.txt", "text/plain\r\nX: y", content));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("control character");
+    }
+
+    @Test
     void equals_shouldCompareTheContent_whenTwoUploadsHoldEqualBytes() {
         final Upload upload = Upload.of("a.txt", TEXT, new byte[] {1});
         final Upload same = Upload.of("a.txt", TEXT, new byte[] {1});

@@ -131,6 +131,16 @@ class PageLinksTest {
         assertThat(thrown).isNull();
     }
 
+    @Test
+    void requireSameOrigin_shouldPass_whenTheLinkWritesTheIpv6HostOfTheBaseAnotherWay() {
+        final URI base = URI.create("https://[::1]/api/v4/");
+        final URI link = URI.create("https://[0:0:0:0:0:0:0:1]:443/api/v4/projects?page=2");
+
+        final Throwable thrown = catchThrowable(() -> PageLinks.requireSameOrigin(base, link));
+
+        assertThat(thrown).isNull();
+    }
+
     @ParameterizedTest
     @CsvSource({
         "https://evil.example.test/api/v4/projects?token=secret",

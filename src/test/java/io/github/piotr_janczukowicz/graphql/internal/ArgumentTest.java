@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,7 @@ class ArgumentTest {
     }
 
     @Test
-    void of_shouldSendTheWireForm_whenTheValueHasAWireFunction() {
+    void of_shouldSendTheWireForm_whenTheValueHasAToValue() {
         final Argument argument = Argument.of("state", "State", "open", UPPER);
 
         assertThat(argument.value()).isEqualTo("OPEN");
@@ -51,14 +52,14 @@ class ArgumentTest {
     }
 
     @Test
-    void of_shouldLeaveTheArgumentOut_whenTheValueWithAWireFunctionIsNull() {
+    void of_shouldLeaveTheArgumentOut_whenTheValueWithAToValueIsNull() {
         final Argument argument = Argument.of("state", "State", null, UPPER);
 
         assertThat(argument.value()).isNull();
     }
 
     @Test
-    void of_shouldReject_whenAListWithAWireFunctionHasANullElement() {
+    void of_shouldReject_whenAListWithAToValueHasANullElement() {
         final List<String> states = Arrays.asList("open", null);
 
         final Throwable thrown = catchThrowable(() -> Argument.of("states", "[State!]", states, UPPER));
@@ -67,17 +68,17 @@ class ArgumentTest {
     }
 
     @Test
-    void of_shouldRefuseAnEnum_whenNoWireFunctionIsGiven() {
+    void of_shouldRefuseAnEnum_whenNoToValueIsGiven() {
         final Throwable thrown = catchThrowable(() -> Argument.of("level", "Level", Level.PRIVATE));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("level")
-                .hasMessageContaining("wire function");
+                .hasMessageContaining("argument level")
+                .hasMessageContaining("toValue");
     }
 
     @Test
-    void of_shouldRefuseAnEnum_whenAListHoldsOneAndNoWireFunctionIsGiven() {
+    void of_shouldRefuseAnEnum_whenAListHoldsOneAndNoToValueIsGiven() {
         final List<Level> levels = List.of(Level.PRIVATE);
 
         final Throwable thrown = catchThrowable(() -> Argument.of("levels", "[Level!]", levels));
@@ -86,14 +87,23 @@ class ArgumentTest {
     }
 
     @Test
-    void of_shouldRefuse_whenTheWireFunctionGivesNull() {
+    void of_shouldRefuseAnEnum_whenASetHoldsOneAndNoToValueIsGiven() {
+        final Set<Level> levels = Set.of(Level.PRIVATE);
+
+        final Throwable thrown = catchThrowable(() -> Argument.of("levels", "[Level!]", levels));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("argument levels");
+    }
+
+    @Test
+    void of_shouldRefuse_whenToValueGivesNull() {
         final Throwable thrown = catchThrowable(() -> Argument.of("state", "State", "open", state -> null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("state");
     }
 
     @Test
-    void of_shouldRefuse_whenTheWireFunctionGivesNullForAnElement() {
+    void of_shouldRefuse_whenToValueGivesNullForAnElement() {
         final Throwable thrown =
                 catchThrowable(() -> Argument.of("states", "[State!]", List.of("open"), state -> null));
 
@@ -101,10 +111,10 @@ class ArgumentTest {
     }
 
     @Test
-    void of_shouldReject_whenTheWireFunctionIsNull() {
+    void of_shouldReject_whenToValueIsNull() {
         final Throwable thrown = catchThrowable(() -> Argument.of("state", "State", "open", null));
 
-        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("wire");
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("toValue");
     }
 
     @Test

@@ -175,7 +175,27 @@ class HttpClientHeaderCredentialTest {
         final Throwable thrown =
                 catchThrowable(() -> client(provider(false), leaking).close());
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(JOB_TOKEN);
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("job-token");
+    }
+
+    @Test
+    void build_shouldRefuse_whenRedirectPolicyAllowsAnotherCredentialHeaderAcrossOrigins() {
+        final RedirectPolicy leaking = new RedirectPolicy(5, Set.of(HttpMethod.GET), Set.of("private-token"));
+        final HttpClient.Builder builder = ClientBuilds.http(
+                        transport,
+                        BASE,
+                        HttpHeaders.empty(),
+                        new HttpOriginGuard(BASE),
+                        HttpException::from,
+                        provider(false),
+                        Set.of("PRIVATE-TOKEN"),
+                        headers -> {},
+                        null)
+                .redirectPolicy(leaking);
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("private-token");
     }
 
     @Test

@@ -1,7 +1,5 @@
 package io.github.piotr_janczukowicz.graphql.internal;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
 import io.github.piotr_janczukowicz.util.MapUtils;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -16,7 +14,7 @@ import java.util.Map;
 public record QueryDocument(String text, Map<String, Object> variables) {
 
     public QueryDocument {
-        variables = requireNonNull(MapUtils.copyWithNullValues(variables), "variables");
+        variables = MapUtils.copyOfWithNullValues(variables, "variables");
     }
 
     /**

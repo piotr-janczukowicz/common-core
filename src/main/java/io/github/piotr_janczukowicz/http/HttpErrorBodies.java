@@ -6,7 +6,6 @@ import java.nio.CharBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,44 +23,35 @@ public final class HttpErrorBodies {
      */
     public static final int ERROR_BODY_SCAN_BYTES = 8192;
 
-    private static final Pattern INVISIBLE_FORMATTING =
-            Pattern.compile("[\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]");
     private static final int MAX_MESSAGE_CHARS = 1024;
-    private static final String TRUNCATION_MARKER = "... [truncated]";
 
     private HttpErrorBodies() {
         throw new UnsupportedOperationException("Utility class");
     }
 
     /**
-     * {@code text} cut to 1024 characters with an ellipsis marker when it was longer, never splitting a surrogate pair.
-     * For exception messages built from a response body.
+     * {@code text} made safe for an exception message and cut to 1024 characters, followed by a truncation marker when
+     * it was longer. For exception messages built from a response body.
      *
      * @param text message text
-     * @return {@code text}, or its truncated form
+     * @return {@code text}, or its printable and truncated form
+     * @throws NullPointerException if {@code text} is {@code null}
+     * @see StringUtils#printable(String, int)
      */
     public static String truncated(final String text) {
-        if (text.length() <= MAX_MESSAGE_CHARS) {
-            return text;
-        }
-        return StringUtils.limited(text, MAX_MESSAGE_CHARS) + TRUNCATION_MARKER;
+        return StringUtils.printable(text, MAX_MESSAGE_CHARS);
     }
 
     /**
      * {@code text} with every character that could forge a log line, an escape sequence or a reordered display replaced
-     * by a space: the ISO control characters, the Unicode line and paragraph separators, the zero-width and
-     * bidirectional marks and the byte order mark. For exception messages built from a response body.
+     * by a space, as {@link StringUtils#printable(String, int)} does, and never cut. For exception messages built from
+     * a response body.
      *
      * @param text text of a response body, or {@code null}
      * @return the cleaned form of {@code text}, or {@code null} if {@code text} is {@code null}
      */
     public static @Nullable String scrubbed(final @Nullable String text) {
-        if (text == null) {
-            return null;
-        }
-        return INVISIBLE_FORMATTING
-                .matcher(StringUtils.replaceControlCharacters(text, ' '))
-                .replaceAll(" ");
+        return text == null ? null : StringUtils.printable(text, Integer.MAX_VALUE);
     }
 
     /**

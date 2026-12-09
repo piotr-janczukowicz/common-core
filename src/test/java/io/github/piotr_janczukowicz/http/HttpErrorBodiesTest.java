@@ -25,17 +25,11 @@ class HttpErrorBodiesTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"\u200B", "\u202E", "\u2028", "\u2066", "\uFEFF", "\r", "\u001B"})
-    void scrubbed_shouldReplaceTheCharacter_whenItCouldForgeALogLine(final String character) {
-        final String text = HttpErrorBodies.scrubbed("a" + character + "b");
-
-        assertThat(text).isEqualTo("a b");
-    }
-
     @Test
-    void scrubbed_shouldReturnNull_whenTheTextIsNull() {
-        assertThat(HttpErrorBodies.scrubbed(null)).isNull();
+    void truncated_shouldReplaceControlCharacters_whenTextHoldsThem() {
+        final String text = HttpErrorBodies.truncated("a\r\nb\u202Ec");
+
+        assertThat(text).isEqualTo("a  b c");
     }
 
     @Test
@@ -56,5 +50,29 @@ class HttpErrorBodiesTest {
         final Throwable thrown = catchThrowable(constructor::newInstance);
 
         assertThat(thrown.getCause()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200B", "\u202E", "\u2028", "\u2066", "\uFEFF", "\r", "\u001B"})
+    void scrubbed_shouldReplaceTheCharacter_whenItCouldForgeALogLine(final String character) {
+        final String text = HttpErrorBodies.scrubbed("a" + character + "b");
+
+        assertThat(text).isEqualTo("a b");
+    }
+
+    @Test
+    void scrubbed_shouldKeepTheWholeText_whenItIsLongerThanAMessage() {
+        final String body = "x".repeat(5000);
+
+        final String text = HttpErrorBodies.scrubbed(body);
+
+        assertThat(text).isEqualTo(body);
+    }
+
+    @Test
+    void scrubbed_shouldReturnNull_whenTheTextIsNull() {
+        final String text = HttpErrorBodies.scrubbed(null);
+
+        assertThat(text).isNull();
     }
 }
