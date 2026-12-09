@@ -96,7 +96,7 @@ public final class WireValues {
     public static <T> List<Object> mappedItems(
             final String label, final Collection<? extends T> values, final Function<? super T, ?> toValue) {
         return requireNoNullElements(values, label).stream()
-                .<Object>map(item -> mapped(label, item, toValue))
+                .map(item -> mapped(label, item, toValue))
                 .toList();
     }
 
