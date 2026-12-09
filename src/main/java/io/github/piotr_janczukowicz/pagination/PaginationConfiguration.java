@@ -37,7 +37,8 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
     }
 
     /**
-     * Configuration with a cap of {@link #DEFAULT_MAX_PAGES} pages and a default {@code per_page} of 100.
+     * Configuration with a cap of {@link #DEFAULT_MAX_PAGES} pages and a default {@code per_page} of
+     * {@link #MAX_PER_PAGE}.
      *
      * @return default configuration
      */
@@ -57,7 +58,7 @@ public record PaginationConfiguration(@Nullable Integer maxPages, int perPage) {
     /** Collects the settings of a {@link PaginationConfiguration}. */
     public static final class Builder {
         private @Nullable Integer maxPages = DEFAULT_MAX_PAGES;
-        private int perPage = 100;
+        private int perPage = MAX_PER_PAGE;
 
         private Builder() {}
 
