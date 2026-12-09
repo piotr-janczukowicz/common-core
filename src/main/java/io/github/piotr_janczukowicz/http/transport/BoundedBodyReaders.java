@@ -56,6 +56,6 @@ final class BoundedBodyReaders {
      */
     public static byte[] readAtMost(final InputStream in, final long maxBytes) throws IOException {
         requireNonNull(in, "in");
-        return in.readNBytes((int) Math.min(Math.max(maxBytes, 0L), IoUtils.MAX_BUFFER_BYTES));
+        return in.readNBytes((int) Math.clamp(maxBytes, 0L, IoUtils.MAX_BUFFER_BYTES));
     }
 }

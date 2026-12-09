@@ -280,7 +280,7 @@ public class HttpClient implements HttpClientExecutor, AutoCloseable {
 
     // The body of a response from another origin is never read, as it would be dropped anyway.
     private RuntimeException streamFailure(
-            final HttpCall call, final HttpStreamResponse response, final StreamExchange exchange) throws IOException {
+            final HttpCall call, final HttpStreamResponse response, final StreamExchange exchange) {
         final HttpResponse failed = exchange.isSanitized()
                 ? new HttpResponse(response.statusCode(), response.headers(), null)
                 : response.bufferedResponse();

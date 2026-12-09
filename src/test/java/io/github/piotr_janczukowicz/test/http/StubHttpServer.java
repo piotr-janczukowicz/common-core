@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -173,8 +174,7 @@ public final class StubHttpServer implements BeforeAllCallback, AfterAllCallback
             edges.add(new long[] {start, 1});
             edges.add(new long[] {end, -1});
         }
-        edges.sort((left, right) ->
-                left[0] != right[0] ? Long.compare(left[0], right[0]) : Long.compare(left[1], right[1]));
+        edges.sort(Comparator.<long[]>comparingLong(edge -> edge[0]).thenComparingLong(edge -> edge[1]));
         int current = 0;
         int peak = 0;
         for (final long[] edge : edges) {

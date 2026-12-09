@@ -30,7 +30,7 @@ final class ValueUnionDeserializer extends StdDeserializer<Object> {
     // toPlainString or toBigInteger allocate gigabytes.
     static final int MAX_NUMBER_SCALE = 1000;
 
-    private final transient ValueUnion union;
+    private final ValueUnion union;
     private final String unknownTokenMessage;
     private final String itemMessage;
 

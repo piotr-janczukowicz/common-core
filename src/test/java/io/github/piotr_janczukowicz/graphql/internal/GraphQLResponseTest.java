@@ -117,9 +117,10 @@ class GraphQLResponseTest {
         final GraphQLResponse response =
                 read("{\"errors\":[{\"message\":\"m\",\"extensions\":{\"nested\":{\"a\":1}}}]}");
         final Map<String, Object> extensions = response.errors().getFirst().extensions();
+        final Map<String, Object> inner = (Map<String, Object>) extensions.get("nested");
 
         final Throwable top = catchThrowable(() -> extensions.put("x", 1));
-        final Throwable nested = catchThrowable(() -> ((Map<String, Object>) extensions.get("nested")).clear());
+        final Throwable nested = catchThrowable(inner::clear);
 
         assertSoftly(softly -> {
             softly.assertThat(top).isInstanceOf(UnsupportedOperationException.class);

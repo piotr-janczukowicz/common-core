@@ -133,7 +133,9 @@ class WebhookReceivingTest {
     void receive_shouldThrowTheRefusal_whenEveryVerifierRefusesOrThrows() {
         final var receiving = receiving(new First("boom"), new Second("a"));
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Key", "b"), PING));
+        final Function<String, @Nullable String> header = headers("X-Key", "b");
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, PING));
 
         assertThat(thrown).isInstanceOf(Refused.class);
     }
@@ -242,7 +244,10 @@ class WebhookReceivingTest {
                 },
                 new First("a"));
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Event", "ping"), new byte[65]));
+        final Function<String, @Nullable String> header = headers("X-Event", "ping");
+        final byte[] body = new byte[65];
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, body));
 
         assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("larger than 64 bytes");
     }
@@ -264,9 +269,10 @@ class WebhookReceivingTest {
                     throw new AssertionError("a verifier must not be asked");
                 },
                 new First("a"));
+        final Function<String, @Nullable String> header = headers("X-Event", "ping");
         final ByteArrayInputStream body = new ByteArrayInputStream(new byte[1000]);
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Event", "ping"), body));
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, body));
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(Failed.class).hasMessageContaining("larger than 64 bytes");
@@ -277,9 +283,10 @@ class WebhookReceivingTest {
     @Test
     void receive_shouldRefuseNull_whenTheStreamIsNull() {
         final var receiving = receiving(new First("a"));
+        final Function<String, @Nullable String> header = headers();
         final InputStream body = null;
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers(), body));
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, body));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("body must not be null");
     }
@@ -288,7 +295,10 @@ class WebhookReceivingTest {
     void receive_shouldNotParseTheBody_whenEveryVerifierRefuses() {
         final var receiving = receiving(new First("a"));
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Key", "b"), bytes("not json")));
+        final Function<String, @Nullable String> header = headers("X-Key", "b");
+        final byte[] body = bytes("not json");
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, body));
 
         assertThat(thrown).isInstanceOf(Refused.class);
     }
@@ -297,7 +307,10 @@ class WebhookReceivingTest {
     void receive_shouldThrowTheDecodeException_whenTheVerifierAcceptsABodyThatIsNotJson() {
         final var receiving = receiving(new First("a"));
 
-        final Throwable thrown = catchThrowable(() -> receiving.receive(headers("X-Key", "a"), bytes("not json")));
+        final Function<String, @Nullable String> header = headers("X-Key", "a");
+        final byte[] body = bytes("not json");
+
+        final Throwable thrown = catchThrowable(() -> receiving.receive(header, body));
 
         assertThat(thrown).isInstanceOf(Failed.class);
     }
@@ -305,12 +318,13 @@ class WebhookReceivingTest {
     @Test
     void receive_shouldRefuseNull_whenTheHeaderOrTheBodyIsNull() {
         final var receiving = receiving(new First("a"));
+        final Function<String, @Nullable String> header = headers();
 
         assertSoftly(softly -> {
             softly.assertThat(catchThrowable(() -> receiving.receive(null, PING)))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("header must not be null");
-            softly.assertThat(catchThrowable(() -> receiving.receive(headers(), (byte[]) null)))
+            softly.assertThat(catchThrowable(() -> receiving.receive(header, (byte[]) null)))
                     .isInstanceOf(NullPointerException.class)
                     .hasMessageContaining("body must not be null");
         });

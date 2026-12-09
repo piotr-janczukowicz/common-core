@@ -164,8 +164,8 @@ class HttpResponseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"+45", "٤٥"})
-    void retryAfter_shouldBeEmpty_whenTheSecondsAreNotAsciiDigits(final String value) {
+    @ValueSource(strings = {"+45", "٤٥", "soon", "1.5"})
+    void retryAfter_shouldBeEmpty_whenHeaderIsNeitherAsciiSecondsNorDate(final String value) {
         final HttpResponse response = response(HttpStatus.TOO_MANY_REQUESTS.code(), null, RETRY_AFTER, value);
 
         final Optional<Duration> delay = response.retryAfter(CLOCK);
@@ -227,16 +227,6 @@ class HttpResponseTest {
         final Optional<Duration> delay = response.retryAfter(CLOCK);
 
         assertThat(delay).contains(Duration.ofSeconds(30));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"soon", "1.5"})
-    void retryAfter_shouldBeEmpty_whenHeaderIsNeitherSecondsNorDate(final String value) {
-        final HttpResponse response = response(HttpStatus.TOO_MANY_REQUESTS.code(), null, RETRY_AFTER, value);
-
-        final Optional<Duration> delay = response.retryAfter(CLOCK);
-
-        assertThat(delay).isEmpty();
     }
 
     @Test

@@ -33,6 +33,8 @@ import org.slf4j.Logger;
  */
 public final class WebhookReceiving<V, E> {
 
+    private static final String PARAM_HEADER = "header";
+
     private final WebhookDecoding<E> decoding;
     private final String eventHeader;
     private final List<String> deliveryIdHeaders;
@@ -83,7 +85,7 @@ public final class WebhookReceiving<V, E> {
      *     asked) or cannot be decoded, and the vendor's refusal exception when no verifier accepts
      */
     public DecodedDelivery<E> receive(final Function<String, @Nullable String> header, final byte[] body) {
-        requireNonNull(header, "header");
+        requireNonNull(header, PARAM_HEADER);
         requireNonNull(body, "body");
         final String eventName = header.apply(eventHeader);
         decoding.checkSize(eventName, body);
@@ -132,7 +134,7 @@ public final class WebhookReceiving<V, E> {
      */
     public DecodedDelivery<E> receive(final Function<String, @Nullable String> header, final InputStream body)
             throws IOException {
-        requireNonNull(header, "header");
+        requireNonNull(header, PARAM_HEADER);
         requireNonNull(body, "body");
         return receive(header, decoding.readBody(header.apply(eventHeader), body));
     }
@@ -145,7 +147,7 @@ public final class WebhookReceiving<V, E> {
      * @throws NullPointerException if {@code header} is {@code null}
      */
     public @Nullable String deliveryId(final Function<String, @Nullable String> header) {
-        requireNonNull(header, "header");
+        requireNonNull(header, PARAM_HEADER);
         for (final String name : deliveryIdHeaders) {
             final String id = header.apply(name);
             if (id != null) {

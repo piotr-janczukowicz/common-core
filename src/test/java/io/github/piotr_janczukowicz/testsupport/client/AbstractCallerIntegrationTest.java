@@ -50,6 +50,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -76,29 +78,10 @@ public abstract class AbstractCallerIntegrationTest<C extends AutoCloseable> ext
         assertThat(item.get("id").asLong()).isEqualTo(1);
     }
 
-    @Test
-    protected final void fetch_shouldThrowEmptyResponseException_whenNoContent() {
-        stub(GET, ITEM, status(204));
-        final C client = client();
-
-        final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
-
-        assertThat(thrown).isInstanceOf(HttpEmptyResponseException.class);
-    }
-
-    @Test
-    protected final void fetch_shouldThrowEmptyResponseException_whenAccepted() {
-        stub(GET, ITEM, status(202));
-        final C client = client();
-
-        final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));
-
-        assertThat(thrown).isInstanceOf(HttpEmptyResponseException.class);
-    }
-
-    @Test
-    protected final void fetch_shouldThrowEmptyResponseException_whenOkResponseHasNoBody() {
-        stub(GET, ITEM, status(200));
+    @ParameterizedTest
+    @ValueSource(ints = {200, 202, 204})
+    protected final void fetch_shouldThrowEmptyResponseException_whenTheResponseHasNoBody(final int code) {
+        stub(GET, ITEM, status(code));
         final C client = client();
 
         final Throwable thrown = catchThrowable(() -> caller(client).fetch(get(ITEM), JsonNode.class));

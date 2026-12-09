@@ -290,8 +290,8 @@ public final class QueryParameters {
         }
         final List<String> values = values(value);
         if (values.size() > SINGLE_VALUE) {
-            throw new IllegalStateException("query parameter " + name + " holds " + values.size()
-                    + " values; take buildValues() to send it once per value");
+            throw new IllegalStateException(
+                    label(name) + " holds " + values.size() + " values; take buildValues() to send it once per value");
         }
         return values.getFirst();
     }

@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -357,7 +356,7 @@ public abstract class AbstractListWalkIntegrationTest<C extends AutoCloseable> e
         final C client = client(slotOptions());
 
         final List<Long> ids =
-                vendor().list(client, get(ITEMS)).stream().limit(3).collect(Collectors.toList());
+                vendor().list(client, get(ITEMS)).stream().limit(3).toList();
 
         final int followUp = caller(client).send(get(ITEMS)).statusCode();
         assertSoftly(softly -> {

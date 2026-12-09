@@ -212,7 +212,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void constructor_shouldRefuseNull_whenThePlannerIsNull() throws Exception {
+    void constructor_shouldRefuseNull_whenThePlannerIsNull() {
         final OperationPlanner<Cursor, Cursor> planner = null;
         try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
             final Throwable thrown = catchThrowable(
@@ -223,7 +223,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void query_shouldThrowTheExceptionOfTheSubclass_whenTheResponseHasErrors() throws Exception {
+    void query_shouldThrowTheExceptionOfTheSubclass_whenTheResponseHasErrors() {
         HTTP.stub(POST, PATH, jsonOk("{\"errors\":[{\"message\":\"not found\"}]}"));
 
         final Throwable thrown;
@@ -240,7 +240,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void forEach_shouldPassTheItemsOfAllPagesInOrder_whenMorePagesFollow() throws Exception {
+    void forEach_shouldPassTheItemsOfAllPagesInOrder_whenMorePagesFollow() throws IOException {
         HTTP.stub(POST, PATH, jsonOk(titlesPage(true, "\"c2\"", "a", "b")), jsonOk(titlesPage(false, "null", "c")));
         final List<String> items = new ArrayList<>();
 
@@ -255,7 +255,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void forEach_shouldUseThePageSizeOfTheClient_whenNoPagingIsGiven() throws Exception {
+    void forEach_shouldUseThePageSizeOfTheClient_whenNoPagingIsGiven() throws IOException {
         HTTP.stub(POST, PATH, jsonOk(titlesPage(false, "null", "a")));
         final List<String> items = new ArrayList<>();
 
@@ -267,7 +267,7 @@ class SampleGraphQLIntegrationTest extends AbstractGraphQLClientTest<PlainClient
     }
 
     @Test
-    void forEach_shouldRefuseNull_whenTheConsumerIsNull() throws Exception {
+    void forEach_shouldRefuseNull_whenTheConsumerIsNull() {
         final Throwable thrown;
         try (PlainClient client = client(HTTP.baseUri(), WireOptions.defaults())) {
             final SampleGraphQL graphql = of(client);
