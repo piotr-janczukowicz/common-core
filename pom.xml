@@ -11,121 +11,38 @@
 
   <artifactId>common-core</artifactId>
   <version>12-SNAPSHOT</version>
-  <packaging>jar</packaging>
+  <packaging>pom</packaging>
 
   <name>common-core</name>
-  <description>Shared Java utilities and annotations, a Jackson-free JsonCodec contract with Jackson 3 adapters, and an HTTP client with an OkHttp transport, authentication, origin guard and polling</description>
+  <description>Aggregator of the common-util, common-json, common-http, common-graphql and common-webhook libraries; it is never published</description>
   <url>https://github.com/piotr-janczukowicz/common-core</url>
 
+  <modules>
+    <module>common-util</module>
+    <module>common-json</module>
+    <module>common-http</module>
+    <module>common-graphql</module>
+    <module>common-webhook</module>
+  </modules>
+
   <properties>
-    <junit.parallel.enabled>true</junit.parallel.enabled>
-    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.core=jdk.httpserver,java.net.http --add-opens common.core/io.github.piotr_janczukowicz.test.model=tools.jackson.databind --add-opens common.core/io.github.piotr_janczukowicz.testsupport.model=tools.jackson.databind --add-exports common.core/io.github.piotr_janczukowicz.util.internal=java.base</test.module.args>
+    <maven.deploy.skip>true</maven.deploy.skip>
   </properties>
 
-  <dependencies>
-    <dependency>
-      <groupId>tools.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.squareup.okhttp3</groupId>
-      <artifactId>okhttp-jvm</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.wiremock</groupId>
-      <artifactId>wiremock</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>io.github.hakky54</groupId>
-      <artifactId>logcaptor</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.tngtech.archunit</groupId>
-      <artifactId>archunit-junit6</artifactId>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
-
   <build>
-    <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-jar-plugin</artifactId>
-        <executions>
-          <execution>
-            <goals>
-              <goal>test-jar</goal>
-            </goals>
-            <configuration>
-              <includes>
-                <include>io/github/piotr_janczukowicz/test/http/**</include>
-                <include>io/github/piotr_janczukowicz/testsupport/**</include>
-                <include>META-INF/services/**</include>
-                <include>junit-platform.properties</include>
-                <include>logback-test.xml</include>
-              </includes>
-              <excludes>
-                <exclude>io/github/piotr_janczukowicz/test/http/*Test.class</exclude>
-                <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackHttpServerTest*.class</exclude>
-                <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackPortsTest*.class</exclude>
-                <exclude>io/github/piotr_janczukowicz/testsupport/client/ClientClosingTest*.class</exclude>
-                <exclude>io/github/piotr_janczukowicz/testsupport/client/WireOptionsTest*.class</exclude>
-                <exclude>io/github/piotr_janczukowicz/testsupport/webhook/WebhookHandlerFailureTest*.class</exclude>
-              </excludes>
-              <archive>
-                <manifestEntries>
-                  <Automatic-Module-Name>common.core.test</Automatic-Module-Name>
-                </manifestEntries>
-              </archive>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>default-testCompile</id>
-            <configuration>
-              <compilerArgs>
-                <arg>--add-modules</arg>
-                <arg>jdk.httpserver,java.net.http</arg>
-                <arg>--add-reads</arg>
-                <arg>common.core=jdk.httpserver,java.net.http</arg>
-              </compilerArgs>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <configuration>
-          <excludedGroups>integration</excludedGroups>
-        </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-failsafe-plugin</artifactId>
-        <configuration>
-          <groups>integration</groups>
-          <includes>
-            <include>**/*Test.java</include>
-            <include>**/*IT.java</include>
-            <include>**/*ITCase.java</include>
-          </includes>
-        </configuration>
-      </plugin>
-    </plugins>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <!-- The aggregator pom is not a library: the Central deployment stages the module artifacts only. -->
+          <groupId>org.sonatype.central</groupId>
+          <artifactId>central-publishing-maven-plugin</artifactId>
+          <configuration>
+            <excludeArtifacts>
+              <excludeArtifact>common-core</excludeArtifact>
+            </excludeArtifacts>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
   </build>
 </project>

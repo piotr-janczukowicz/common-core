@@ -1,10 +1,10 @@
 name: Release
 
-# Run by hand on the default branch. Deploys the next version to GitHub Packages, tags it and creates the GitHub
-# release, then opens the pull request for the next -SNAPSHOT version. The steps live in common-parent
-# (reusable-release-package.yml and reusable-next-snapshot.yml); the deploy waits for a green Main run of the same
-# commit. If the deploy fails after it uploaded some files, GitHub Packages may refuse the same version again: delete
-# that package version, then run the workflow again.
+# Run by hand on the default branch. Deploys the next version of the five modules to GitHub Packages, tags it and
+# creates the GitHub release, then opens the pull request for the next -SNAPSHOT version. The steps live in
+# common-parent (reusable-release-package.yml and reusable-next-snapshot.yml); the deploy waits for a green Main run of
+# the same commit. If the deploy fails after it uploaded some files, GitHub Packages may refuse the same version
+# again: delete that package version, then run the workflow again.
 on:
   workflow_dispatch:
 
@@ -23,6 +23,8 @@ jobs:
       packages: write
     uses: piotr-janczukowicz/common-parent/.github/workflows/reusable-release-package.yml@b9dd93c013275fc05f2c815d2157fdcd344af131 # v20
     secrets: inherit
+    with:
+      packages: '["io.github.piotr-janczukowicz.common-util", "io.github.piotr-janczukowicz.common-json", "io.github.piotr-janczukowicz.common-http", "io.github.piotr-janczukowicz.common-graphql", "io.github.piotr-janczukowicz.common-webhook"]'
 
   next-snapshot:
     needs: release

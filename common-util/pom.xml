@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.piotr-janczukowicz</groupId>
+    <artifactId>common-parent</artifactId>
+    <version>20</version>
+    <relativePath/>
+  </parent>
+
+  <artifactId>common-util</artifactId>
+  <version>12-SNAPSHOT</version>
+  <packaging>jar</packaging>
+
+  <name>common-util</name>
+  <description>Shared Java utilities and annotations, and the test support that every module builds on</description>
+  <!-- Fixed URLs: the inherited site, scm and deploy URLs are derived from the artifactId, and the modules have no
+       repository of their own, so these name the common-core repository. -->
+  <url>https://github.com/piotr-janczukowicz/common-core</url>
+
+  <scm>
+    <connection>scm:git:https://github.com/piotr-janczukowicz/common-core.git</connection>
+    <developerConnection>scm:git:https://github.com/piotr-janczukowicz/common-core.git</developerConnection>
+    <url>https://github.com/piotr-janczukowicz/common-core</url>
+  </scm>
+  <distributionManagement>
+    <repository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/piotr-janczukowicz/common-core</url>
+    </repository>
+  </distributionManagement>
+
+  <properties>
+    <junit.parallel.enabled>true</junit.parallel.enabled>
+    <test.module.args>--add-modules jdk.httpserver,java.net.http --add-reads common.util=jdk.httpserver,java.net.http --add-opens common.util/io.github.piotr_janczukowicz.test.model=ALL-UNNAMED --add-opens common.util/io.github.piotr_janczukowicz.testsupport.model=ALL-UNNAMED --add-exports common.util/io.github.piotr_janczukowicz.util.internal=java.base</test.module.args>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit6</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>io/github/piotr_janczukowicz/testsupport/*.class</include>
+                <include>io/github/piotr_janczukowicz/testsupport/architecture/**</include>
+                <include>io/github/piotr_janczukowicz/testsupport/enums/**</include>
+                <include>io/github/piotr_janczukowicz/testsupport/model/**</include>
+                <include>io/github/piotr_janczukowicz/test/model/**</include>
+                <include>META-INF/services/**</include>
+                <include>junit-platform.properties</include>
+                <include>logback-test.xml</include>
+              </includes>
+              <excludes>
+                <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackHttpServerTest*.class</exclude>
+                <exclude>io/github/piotr_janczukowicz/testsupport/LoopbackPortsTest*.class</exclude>
+              </excludes>
+              <archive>
+                <manifestEntries>
+                  <Automatic-Module-Name>common.util.test</Automatic-Module-Name>
+                </manifestEntries>
+              </archive>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>default-testCompile</id>
+            <configuration>
+              <compilerArgs>
+                <arg>--add-modules</arg>
+                <arg>jdk.httpserver,java.net.http</arg>
+                <arg>--add-reads</arg>
+                <arg>common.util=jdk.httpserver,java.net.http</arg>
+              </compilerArgs>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <excludedGroups>integration</excludedGroups>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <groups>integration</groups>
+          <includes>
+            <include>**/*Test.java</include>
+            <include>**/*IT.java</include>
+            <include>**/*ITCase.java</include>
+          </includes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
