@@ -5,6 +5,7 @@ module common.webhook {
     requires static org.jspecify;
 
     exports io.github.piotr_janczukowicz.webhook.internal to
+            io.github.piotr_janczukowicz.bitbucketcloudwebhook,
             io.github.piotr_janczukowicz.githubwebhook,
             io.github.piotr_janczukowicz.gitlabwebhook;
 }
