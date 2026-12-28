@@ -1,48 +1,84 @@
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/df617ba464a4461fb1b33a10e01dba13)](https://app.codacy.com/gh/piotr-janczukowicz/common-core/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![Codacy Coverage](https://app.codacy.com/project/badge/Coverage/df617ba464a4461fb1b33a10e01dba13)](https://app.codacy.com/gh/piotr-janczukowicz/common-core/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
 [![Build](https://github.com/piotr-janczukowicz/common-core/actions/workflows/main.yml/badge.svg)](https://github.com/piotr-janczukowicz/common-core/actions/workflows/main.yml)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.piotr-janczukowicz/common-core)](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-core)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.piotr-janczukowicz/common-http)](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-http)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Java 21](https://img.shields.io/badge/Java-21-orange.svg)
 
 # common-core
 
 Shared building blocks for the `io.github.piotr-janczukowicz` libraries and any Java 21 project that uses OkHttp and
-Jackson 3, in one artifact:
+Jackson 3. They are five artifacts that share one version and are released together, so a project depends only on
+what it uses. Each module is its own artifact; there is no combined `common-core` artifact.
 
-- **Utilities**: fail-fast argument checks, blank-safe string helpers, enum lookup from wire strings, bounded stream reads,
-  ISO-8601 and HTTP date handling, a memoized supplier, immutable collection copies, pagination helpers and annotations such as `@Experimental` and `@Generated`.
-- **JSON**: a Jackson-free `JsonCodec` contract, an `OptionalNull` wrapper for PATCH-style payloads, Jackson adapters for
-  union-shaped JSON, a module that reads collections as immutable ones, and a serializer that writes `5.0` as `5`.
-- **GraphQL**: `Variables`, a builder for the variables of a GraphQL request that keeps their JSON types, and the
-  runtime of the typed GraphQL clients.
-- **HTTP**: a small stack for REST clients, built on OkHttp, with immutable request and response types, a transport with
-  composable decorators, and a client with authentication, redirects, an origin guard and polling.
+| Artifact | Java module | Holds | Requires |
+|---|---|---|---|
+| [`common-util`](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-util) | `common.util` | [Utilities](#utilities): argument checks, string, enum, I/O, date, number and collection helpers, and the `annotation` package | JSpecify (static) |
+| [`common-json`](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-json) | `common.json` | [JSON](#json): the `JsonCodec` contract, `OptionalNull` and the Jackson adapters | `common.util`, Jackson 3, SLF4J, JSpecify (static) |
+| [`common-http`](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-http) | `common.http` | [HTTP](#http): the REST client stack on OkHttp, `uri` and `pagination` | `common.json`, OkHttp, Okio, SLF4J, JSpecify (static) |
+| [`common-graphql`](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-graphql) | `common.graphql` | [GraphQL](#graphql): `Variables` and the runtime of the typed GraphQL clients | `common.http`, SLF4J, JSpecify (static) |
+| [`common-webhook`](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-webhook) | `common.webhook` | Webhook receiving: signature verification and delivery decoding, in `webhook.internal`, exported to the webhook libraries | `common.json`, SLF4J, JSpecify (static) |
 
-**Requirements:** Java 21. The library is a Java module, `common.core`, and also works on the class path. It is published on
-[Maven Central](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/common-core):
+**Requirements:** Java 21. Each library is a Java module and also works on the class path. Every module requires the
+module it builds on with `requires transitive`, so depending on `common-http` also brings `common-json` and
+`common-util`. `org.jspecify` is `requires static`: nothing needs it at run time. The packages are under
+`io.github.piotr_janczukowicz`.
+
+`common-http` and `common-webhook` do not depend on each other, so a webhook receiver does not bring OkHttp.
+
+## Dependencies
+
+Replace `LATEST_VERSION` with the version in the Maven Central badge at the top of this page, or with the newest entry
+on the [releases page](https://github.com/piotr-janczukowicz/common-core/releases). Use the same version for every
+artifact.
+
+A webhook receiver:
 
 ```xml
 <dependency>
   <groupId>io.github.piotr-janczukowicz</groupId>
-  <artifactId>common-core</artifactId>
+  <artifactId>common-webhook</artifactId>
   <version>LATEST_VERSION</version>
 </dependency>
 ```
 
-Replace `LATEST_VERSION` with the version in the Maven Central badge at the top of this page, or with the newest entry on
-the [releases page](https://github.com/piotr-janczukowicz/common-core/releases).
-
-OkHttp, Jackson 3 (`tools.jackson`) and SLF4J come with it. `org.jspecify` is `requires static` in the module descriptor:
-nothing needs it at run time.
-
-The test helpers are published as a test-jar: scripted transports and loopback servers for the HTTP stack, a mutable clock,
-the `@UnitTest` and `@IntegrationTest` tags:
+A REST client:
 
 ```xml
 <dependency>
   <groupId>io.github.piotr-janczukowicz</groupId>
-  <artifactId>common-core</artifactId>
+  <artifactId>common-http</artifactId>
+  <version>LATEST_VERSION</version>
+</dependency>
+```
+
+A GraphQL client:
+
+```xml
+<dependency>
+  <groupId>io.github.piotr-janczukowicz</groupId>
+  <artifactId>common-graphql</artifactId>
+  <version>LATEST_VERSION</version>
+</dependency>
+```
+
+### Test support
+
+Each artifact also publishes a test-jar (`<type>test-jar</type>`, `<scope>test</scope>`) with the helpers its tests
+use. Depend on the test-jars of the packages you import, and on those of the modules below them:
+
+| Test-jar of | Support packages |
+|---|---|
+| `common-util` | `testsupport` (the `@UnitTest` and `@IntegrationTest` tags, loopback servers, a mutable clock), `testsupport.architecture`, `testsupport.enums`, `testsupport.model`, `test.model` |
+| `common-json` | `json.testsupport` |
+| `common-http` | `test.http` (scripted transports, response and link-header builders), `http.testsupport` (abstract integration tests for REST clients) |
+| `common-graphql` | `graphql.testsupport` |
+| `common-webhook` | `webhook.testsupport` |
+
+```xml
+<dependency>
+  <groupId>io.github.piotr-janczukowicz</groupId>
+  <artifactId>common-http</artifactId>
   <version>LATEST_VERSION</version>
   <type>test-jar</type>
   <scope>test</scope>
@@ -51,27 +87,25 @@ the `@UnitTest` and `@IntegrationTest` tags:
 
 ## Utilities
 
-Packages `util`, `annotation` and `pagination` under `io.github.piotr_janczukowicz`. The code uses only the
+Packages `util` and `annotation` of `common-util` under `io.github.piotr_janczukowicz`. The code uses only the
 JDK and the [JSpecify](https://jspecify.dev) nullness annotations.
 
 ### What is in it
 
 | Class | What it does |
 |---|---|
-| [`ValidationUtils`](src/main/java/io/github/piotr_janczukowicz/util/ValidationUtils.java) | `require*` checks for arguments and configuration: not null, not blank, positive, at least, at most, between, non-empty, size, unique items, no blank or null elements, length, pattern, path safety (`requireSafePath`, `requireFilePath`), and group checks such as exactly one. Each returns the value so you can assign it |
-| [`ListUtils`](src/main/java/io/github/piotr_janczukowicz/util/ListUtils.java), [`SetUtils`](src/main/java/io/github/piotr_janczukowicz/util/SetUtils.java), [`MapUtils`](src/main/java/io/github/piotr_janczukowicz/util/MapUtils.java) | Unmodifiable copies: `copyOf` for a required collection, `copy` to keep an absent one absent, `copyOrEmpty` to turn it into an empty one, and `orEmpty` to do that without copying |
-| [`StringUtils`](src/main/java/io/github/piotr_janczukowicz/util/StringUtils.java) | `isBlank`, `isNotBlank` and `stripToNull`, with the semantics of Apache Commons Lang 3 and no dependency on it |
-| [`EnumUtils`](src/main/java/io/github/piotr_janczukowicz/util/EnumUtils.java) | `ValueIndex`: an immutable lookup of enum constants by the string a protocol uses, with an `Optional`, a default, or `require`, which fails with `Unknown <label>: <value>` for an unknown value |
-| [`IoUtils`](src/main/java/io/github/piotr_janczukowicz/util/IoUtils.java) | `readAllBounded` and `copyAtMost` stop with `BoundedReadLimitException` instead of reading past a limit |
-| [`DateTimeUtils`](src/main/java/io/github/piotr_janczukowicz/util/DateTimeUtils.java) | `Instant` to ISO-8601 UTC text, `Instant` to and from RFC 1123 (HTTP dates), epoch seconds to `Instant` within a valid range, ISO dates and the start of a day in UTC |
-| [`EncodingUtils`](src/main/java/io/github/piotr_janczukowicz/util/EncodingUtils.java) | Base64 encoding, and decoding (also of text wrapped over several lines) that reports your message and never echoes the input |
-| [`NumberUtils`](src/main/java/io/github/piotr_janczukowicz/util/NumberUtils.java) | `parseInt` and `parseLong` for text from outside, such as a header: an empty result instead of an exception for text that is absent, blank, out of range, or not an optional `-` and ASCII digits |
-| [`FileUtils`](src/main/java/io/github/piotr_janczukowicz/util/FileUtils.java) | Reads a classpath resource as a string or bytes |
-| [`ConcurrencyUtils`](src/main/java/io/github/piotr_janczukowicz/util/ConcurrencyUtils.java) | Sleeps interruptibly and turns an interrupt into an `InterruptedIOException`, restoring the interrupt flag |
-| [`LazyValue`](src/main/java/io/github/piotr_janczukowicz/util/LazyValue.java) | A thread-safe memoized supplier; an exception is not cached |
-| [`PaginationConfiguration`](src/main/java/io/github/piotr_janczukowicz/pagination/PaginationConfiguration.java) | A page cap (none by default) and a default `per_page` between 1 and 100 for list pagination |
-| [`Page`](src/main/java/io/github/piotr_janczukowicz/pagination/Page.java) and [`Pages`](src/main/java/io/github/piotr_janczukowicz/pagination/Pages.java) | The page contract of a paginated list, and lazy sequential streams of its items or pages that load a page only when needed |
-| [`@Generated`](src/main/java/io/github/piotr_janczukowicz/annotation/Generated.java) | Marks a type a code generator writes, in the class files: JaCoCo skips it, and NullAway can treat it as unannotated |
+| [`ValidationUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/ValidationUtils.java) | `require*` checks for arguments and configuration: not null, not blank, positive, at least, at most, between, non-empty, size, unique items, no blank or null elements, length, pattern, path safety (`requireSafePath`, `requireFilePath`), and group checks such as exactly one. Each returns the value so you can assign it |
+| [`ListUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/ListUtils.java), [`SetUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/SetUtils.java), [`MapUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/MapUtils.java) | Unmodifiable copies: `copyOf` for a required collection, `copy` to keep an absent one absent, `copyOrEmpty` to turn it into an empty one, and `orEmpty` to do that without copying |
+| [`StringUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/StringUtils.java) | `isBlank`, `isNotBlank` and `stripToNull`, with the semantics of Apache Commons Lang 3 and no dependency on it |
+| [`EnumUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/EnumUtils.java) | `ValueIndex`: an immutable lookup of enum constants by the string a protocol uses, with an `Optional`, a default, or `require`, which fails with `Unknown <label>: <value>` for an unknown value |
+| [`IoUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/IoUtils.java) | `readAllBounded` and `copyAtMost` stop with `BoundedReadLimitException` instead of reading past a limit |
+| [`DateTimeUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/DateTimeUtils.java) | `Instant` to ISO-8601 UTC text, `Instant` to and from RFC 1123 (HTTP dates), epoch seconds to `Instant` within a valid range, ISO dates and the start of a day in UTC |
+| [`EncodingUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/EncodingUtils.java) | Base64 encoding, and decoding (also of text wrapped over several lines) that reports your message and never echoes the input |
+| [`NumberUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/NumberUtils.java) | `parseInt` and `parseLong` for text from outside, such as a header: an empty result instead of an exception for text that is absent, blank, out of range, or not an optional `-` and ASCII digits |
+| [`FileUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/FileUtils.java) | Reads a classpath resource as a string or bytes |
+| [`ConcurrencyUtils`](common-util/src/main/java/io/github/piotr_janczukowicz/util/ConcurrencyUtils.java) | Sleeps interruptibly and turns an interrupt into an `InterruptedIOException`, restoring the interrupt flag |
+| [`LazyValue`](common-util/src/main/java/io/github/piotr_janczukowicz/util/LazyValue.java) | A thread-safe memoized supplier; an exception is not cached |
+| [`@Generated`](common-util/src/main/java/io/github/piotr_janczukowicz/annotation/Generated.java) | Marks a type a code generator writes, in the class files: JaCoCo skips it, and NullAway can treat it as unannotated |
 
 ### Validate arguments
 
@@ -243,10 +277,11 @@ Map<String, @Nullable Object> variables = Variables.builder()
         .build();
 ```
 
-The same package holds the public types of the typed GraphQL clients: `Connection` (one page of a connection),
-`Paging` (which page to read), `GraphQLError` (one entry of a response's `errors`) and `Upload` (a file sent with a
-query). Their engine, which the generated selectors call, is in `io.github.piotr_janczukowicz.graphql.internal`. The
-module exports it only to the GraphQL client modules.
+The same package holds the public types of the typed GraphQL clients: `AbstractGraphQLClient` (the base of a generated
+client), `GraphQLException` (the base of its exceptions), `Connection` (one page of a connection), `Paging` (which page
+to read), `GraphQLError` (one entry of a response's `errors`) and `Upload` (a file sent with a query). Their engine,
+which the generated selectors call, is in `io.github.piotr_janczukowicz.graphql.internal`. The module exports it only to
+`github-client`, `github-graphql-client` and `gitlab-graphql-client`.
 
 ## HTTP
 
@@ -267,6 +302,7 @@ mapper you use.
 | `io.github.piotr_janczukowicz.http.client` | `HttpClient`, the callers that send an `HttpCall` and decode the answer (`HttpClientCaller`, `AbstractHttpCaller`, `HttpResourceApi`), `HttpResult`, `HttpDownloads`, the error mapper, redirect policy, origin guard, polling and call observers |
 | `io.github.piotr_janczukowicz.http.client.authentication` | `AuthenticationProviders`: bearer, renewable bearer, basic and none |
 | `io.github.piotr_janczukowicz.http.uri`, `io.github.piotr_janczukowicz.uri` | `HttpUris` (resolving API paths, query copies, `originOf`), `ParsedUrl`, `PathTemplate` and `PathSegments` |
+| `io.github.piotr_janczukowicz.pagination` | `PaginationConfiguration` (a page cap, none by default, and a default `per_page` between 1 and 100), `Page` (the page contract of a paginated list) and `Pages` (lazy sequential streams of its items or pages that load a page only when needed) |
 
 The transport knows nothing about base URIs or credentials; the client knows nothing about connections. You compose the
 transport, hand it to the client, and the client owns it from then on: `close()` closes the whole stack.
