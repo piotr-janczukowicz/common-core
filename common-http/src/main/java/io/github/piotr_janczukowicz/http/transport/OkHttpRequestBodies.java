@@ -36,14 +36,13 @@ final class OkHttpRequestBodies {
      */
     static @Nullable RequestBody create(final HttpRequest request) throws NonRetryableIOException {
         final HttpBody body = request.effectiveBody();
-        final RequestBody created =
-                switch (body) {
-                    case HttpBody.Bytes(final byte[] bytes) -> RequestBody.create(requireNonNull(bytes, "bytes"));
-                    case HttpBody.FileBody(final Path path) -> fileRequestBody(path);
-                    case HttpBody.StreamBody(final Supplier<InputStream> source, final long contentLength) ->
-                        streamRequestBody(source, contentLength);
-                    case final HttpBody.Absent ignored -> null;
-                };
+        final RequestBody created = switch (body) {
+            case HttpBody.Bytes(final byte[] bytes) -> RequestBody.create(requireNonNull(bytes, "bytes"));
+            case HttpBody.FileBody(final Path path) -> fileRequestBody(path);
+            case HttpBody.StreamBody(final Supplier<InputStream> source, final long contentLength) ->
+                streamRequestBody(source, contentLength);
+            case final HttpBody.Absent ignored -> null;
+        };
         if (isReplaySafe(request.method())) {
             return created;
         }

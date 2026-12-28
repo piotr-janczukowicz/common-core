@@ -51,12 +51,11 @@ class HttpComputedTest {
     void states_shouldBeDistinguishable_whenSwitchedOn() {
         final HttpComputed<String> computed = new HttpComputed.NotReady<>();
 
-        final String label =
-                switch (computed) {
-                    case final HttpComputed.Ready<String> ready -> "ready " + ready.value();
-                    case final HttpComputed.NotReady<String> ignored -> "not ready";
-                    case final HttpComputed.NoData<String> ignored -> "no data";
-                };
+        final String label = switch (computed) {
+            case final HttpComputed.Ready<String> ready -> "ready " + ready.value();
+            case final HttpComputed.NotReady<String> ignored -> "not ready";
+            case final HttpComputed.NoData<String> ignored -> "no data";
+        };
 
         assertThat(label).isEqualTo("not ready");
     }

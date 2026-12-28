@@ -55,16 +55,15 @@ final class ValueUnionDeserializer extends StdDeserializer<Object> {
     }
 
     private Class<?> branchOf(final JsonParser parser) {
-        final Class<?> branch =
-                switch (parser.currentToken()) {
-                    case VALUE_STRING -> union.string();
-                    case VALUE_NUMBER_INT -> integerBranch(parser);
-                    case VALUE_NUMBER_FLOAT -> union.number();
-                    case VALUE_TRUE, VALUE_FALSE -> union.flag();
-                    case START_ARRAY -> union.array();
-                    case START_OBJECT -> union.object();
-                    case null, default -> Void.class;
-                };
+        final Class<?> branch = switch (parser.currentToken()) {
+            case VALUE_STRING -> union.string();
+            case VALUE_NUMBER_INT -> integerBranch(parser);
+            case VALUE_NUMBER_FLOAT -> union.number();
+            case VALUE_TRUE, VALUE_FALSE -> union.flag();
+            case START_ARRAY -> union.array();
+            case START_OBJECT -> union.object();
+            case null, default -> Void.class;
+        };
         return branch == Void.class ? union.unknown() : branch;
     }
 
