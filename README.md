@@ -329,8 +329,9 @@ try (HttpClient client = HttpClient.builder(
 A 2xx answer becomes an `HttpResponse` or a decoded value. Any other status becomes the unchecked exception that the client's
 `HttpErrorMapper` builds (an `HttpException` by default), and a failure of the network stays an `IOException`. The caller
 also has `fetchOptional`, `find` (an HTTP 404 gives empty), `findOptional` and `fetchExcept` for answers that may be
-absent, `fetchWithResponse` for the response headers next to the value (an `ETag`, say), `fetchByStatus`, `exists`,
-`stream`, `download`, `location` and `findLocation`, and `multipart` to build a call.
+absent, `fetchWithResponse` for the response headers next to the value (an `ETag`, say), `fetchWithResponseExcept` when a
+status such as 202 carries no value, `fetchByStatus`, `exists`, `stream`, `download`, `location` and `findLocation`, and
+`multipart` to build a call.
 
 Two limits are off by default, because no single value fits every body: the transport has no overall deadline per call
 (`callTimeout`), and `download(call, target)` accepts a body of any size. Against a server you do not trust, set

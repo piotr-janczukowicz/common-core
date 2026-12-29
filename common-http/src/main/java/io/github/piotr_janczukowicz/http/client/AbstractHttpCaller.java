@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -343,6 +344,51 @@ public abstract class AbstractHttpCaller {
     public <T> HttpResult<T> fetchWithResponse(final HttpCall call, final JsonType<T> type) throws IOException {
         requireNonNull(type, TYPE);
         return fetchWithResponseDecoded(call, response -> decode(response, type));
+    }
+
+    /**
+     * Like {@link #fetchWithResponse(HttpCall, Class)}, but a response whose status is one of {@code statuses} has no
+     * value, whatever its body holds. Use it when a status says that there is no result, such as HTTP 202 for a request
+     * that is only accepted; the body stays readable through {@link HttpResult#response()}.
+     *
+     * @param call call to send
+     * @param type response class
+     * @param statuses statuses whose body is not decoded, including non-2xx ones such as 404
+     * @param <T> response type
+     * @return the response and its decoded value, empty when the status is one of {@code statuses} or the response has
+     *     none
+     * @throws IOException if the transport fails
+     * @throws HttpException if the response is unsuccessful and its status is not one of {@code statuses}
+     * @throws JsonDecodeException if a non-empty body of another status is not valid JSON for {@code type}
+     * @throws IllegalStateException if the body of another status is the JSON literal {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public <T> HttpResult<T> fetchWithResponseExcept(
+            final HttpCall call, final Class<T> type, final HttpStatus... statuses) throws IOException {
+        requireNonNull(type, TYPE);
+        return fetchWithResponseDecoded(call, response -> decode(response, type), statuses);
+    }
+
+    /**
+     * Like {@link #fetchWithResponse(HttpCall, JsonType)}, but a response whose status is one of {@code statuses} has
+     * no value, whatever its body holds. See {@link #fetchWithResponseExcept(HttpCall, Class, HttpStatus...)}.
+     *
+     * @param call call to send
+     * @param type response type, including type arguments
+     * @param statuses statuses whose body is not decoded, including non-2xx ones such as 404
+     * @param <T> response type
+     * @return the response and its decoded value, empty when the status is one of {@code statuses} or the response has
+     *     none
+     * @throws IOException if the transport fails
+     * @throws HttpException if the response is unsuccessful and its status is not one of {@code statuses}
+     * @throws JsonDecodeException if a non-empty body of another status is not valid JSON for {@code type}
+     * @throws IllegalStateException if the body of another status is the JSON literal {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public <T> HttpResult<T> fetchWithResponseExcept(
+            final HttpCall call, final JsonType<T> type, final HttpStatus... statuses) throws IOException {
+        requireNonNull(type, TYPE);
+        return fetchWithResponseDecoded(call, response -> decode(response, type), statuses);
     }
 
     /**
@@ -743,16 +789,15 @@ public abstract class AbstractHttpCaller {
         requireNonNull(statuses, "statuses");
         return Arrays.stream(statuses)
                 .map(status -> requireNonNull(status, "status").code())
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(HashSet::new));
     }
 
     private static boolean isEmpty(final HttpResponse response, final HttpStatus... statuses) {
-        for (final HttpStatus status : statuses) {
-            if (response.hasStatus(status)) {
-                return true;
-            }
-        }
-        return isEmptyJsonObject(response);
+        return hasStatus(response, statuses) || isEmptyJsonObject(response);
+    }
+
+    private static boolean hasStatus(final HttpResponse response, final HttpStatus... statuses) {
+        return Arrays.stream(statuses).anyMatch(response::hasStatus);
     }
 
     private static boolean isEmptyJsonObject(final HttpResponse response) {
@@ -790,11 +835,14 @@ public abstract class AbstractHttpCaller {
         return decoder.apply(requireBody(call, response));
     }
 
-    private <T> HttpResult<T> fetchWithResponseDecoded(final HttpCall call, final Function<HttpResponse, T> decoder)
+    private <T> HttpResult<T> fetchWithResponseDecoded(
+            final HttpCall call, final Function<HttpResponse, T> decoder, final HttpStatus... statuses)
             throws IOException {
         requireNonNull(call, CALL);
-        final HttpResponse response = executor.execute(call, NOT_MODIFIED, true);
-        if (hasNoValue(response)) {
+        final Set<Integer> expected = expectedCodes(statuses);
+        expected.addAll(NOT_MODIFIED);
+        final HttpResponse response = executor.execute(call, expected, true);
+        if (hasStatus(response, statuses) || hasNoValue(response)) {
             logEmpty(call, response);
             return new HttpResult<>(response, null);
         }
