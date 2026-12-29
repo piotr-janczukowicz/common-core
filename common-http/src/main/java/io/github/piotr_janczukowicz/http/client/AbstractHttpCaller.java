@@ -358,7 +358,8 @@ public abstract class AbstractHttpCaller {
      * @return the response and its decoded value, empty when the status is one of {@code statuses} or the response has
      *     none
      * @throws IOException if the transport fails
-     * @throws HttpException if the response is unsuccessful and its status is not one of {@code statuses}
+     * @throws HttpException if the response is unsuccessful, other than HTTP 304, and its status is not one of
+     *     {@code statuses}
      * @throws JsonDecodeException if a non-empty body of another status is not valid JSON for {@code type}
      * @throws IllegalStateException if the body of another status is the JSON literal {@code null}
      * @throws NullPointerException if an argument is {@code null}
@@ -380,7 +381,8 @@ public abstract class AbstractHttpCaller {
      * @return the response and its decoded value, empty when the status is one of {@code statuses} or the response has
      *     none
      * @throws IOException if the transport fails
-     * @throws HttpException if the response is unsuccessful and its status is not one of {@code statuses}
+     * @throws HttpException if the response is unsuccessful, other than HTTP 304, and its status is not one of
+     *     {@code statuses}
      * @throws JsonDecodeException if a non-empty body of another status is not valid JSON for {@code type}
      * @throws IllegalStateException if the body of another status is the JSON literal {@code null}
      * @throws NullPointerException if an argument is {@code null}
@@ -721,8 +723,8 @@ public abstract class AbstractHttpCaller {
     }
 
     /**
-     * Whether {@code response} has no value to decode: HTTP 204 or 304, or no body. An HTTP 202 is empty only without a
-     * body, so a body that the server sends with it is decoded.
+     * Whether {@code response} has no value to decode: HTTP 204 or 304, or no body. An HTTP 202 with a body has a
+     * value.
      *
      * @param response response to inspect
      * @return {@code true} if there is nothing to decode
