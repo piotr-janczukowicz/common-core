@@ -392,6 +392,75 @@ class AbstractHttpCallerTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\"\"", "{}", "null", "<html>"})
+    void fetchWithResponseExcept_shouldKeepTheResponseWithoutValue_whenStatusListed(final String body)
+            throws IOException {
+        when(transport.execute(any()))
+                .thenReturn(new HttpResponse(
+                        HttpStatus.ACCEPTED.code(),
+                        HttpHeaders.of("Location", "/tasks/1"),
+                        HttpBody.of(body.getBytes(StandardCharsets.UTF_8))));
+
+        try (final HttpClient client = client()) {
+            final HttpResult<User> result =
+                    caller(client).fetchWithResponseExcept(HttpCall.get("/user"), User.class, HttpStatus.ACCEPTED);
+
+            assertSoftly(softly -> {
+                softly.assertThat(result.value()).isEmpty();
+                softly.assertThat(result.response().header("Location")).contains("/tasks/1");
+            });
+        }
+    }
+
+    @Test
+    void fetchWithResponseExcept_shouldBeEmpty_whenAListedStatusIsUnsuccessful() throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.NOT_FOUND.code(), "{}"));
+
+        try (final HttpClient client = client()) {
+            final HttpResult<User> result =
+                    caller(client).fetchWithResponseExcept(HttpCall.get("/user"), User.class, HttpStatus.NOT_FOUND);
+
+            assertThat(result.value()).isEmpty();
+        }
+    }
+
+    @Test
+    void fetchWithResponseExcept_shouldDecodeBody_whenTypeHasArgumentsAndStatusNotListed() throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.OK.code(), USERS_JSON));
+
+        try (final HttpClient client = client()) {
+            final HttpResult<List<User>> result =
+                    caller(client).fetchWithResponseExcept(HttpCall.get("/users"), USERS, HttpStatus.ACCEPTED);
+
+            assertThat(result.value()).contains(List.of(new User("octo")));
+        }
+    }
+
+    @Test
+    void fetchWithResponseExcept_shouldDecodeClassType_whenStatusNotListed() throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.OK.code(), "{\"login\":\"octo\"}"));
+
+        try (final HttpClient client = client()) {
+            final HttpResult<User> result =
+                    caller(client).fetchWithResponseExcept(HttpCall.get("/user"), User.class, HttpStatus.ACCEPTED);
+
+            assertThat(result.value()).contains(new User("octo"));
+        }
+    }
+
+    @Test
+    void fetchWithResponseExcept_shouldBeNotModified_whenAnotherStatusIsListedAnd304() throws IOException {
+        when(transport.execute(any())).thenReturn(response(HttpStatus.NOT_MODIFIED.code(), null));
+
+        try (final HttpClient client = client()) {
+            final HttpResult<User> result =
+                    caller(client).fetchWithResponseExcept(HttpCall.get("/user"), User.class, HttpStatus.ACCEPTED);
+
+            assertThat(result.isNotModified()).isTrue();
+        }
+    }
+
     @Test
     void fetchExcept_shouldBeEmpty_whenStatusListed() throws IOException {
         when(transport.execute(any())).thenReturn(response(HttpStatus.NOT_FOUND.code(), null));

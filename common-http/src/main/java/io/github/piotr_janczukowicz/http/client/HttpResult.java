@@ -8,13 +8,13 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A response together with its decoded body, which is absent for HTTP 204, 304 and any response without a body, an HTTP
- * 202 without one included.
+ * A response together with its decoded body, which is absent for HTTP 204, 304, any response without a body, and a
+ * status whose body the call was told not to decode.
  *
  * <p>Use it to read response metadata, such as the {@code ETag} for the next conditional request, next to the value.
  *
  * @param response the HTTP response
- * @param decoded decoded body, or {@code null} when the response carries none; {@link #value()} wraps it
+ * @param decoded decoded body, or {@code null} when there is none; {@link #value()} wraps it
  * @param <T> value type
  */
 public record HttpResult<T>(HttpResponse response, @Nullable T decoded) {
@@ -26,7 +26,7 @@ public record HttpResult<T>(HttpResponse response, @Nullable T decoded) {
     /**
      * Decoded body of the response.
      *
-     * @return decoded value, or empty when the response carries none
+     * @return decoded value, or empty when there is none
      */
     public Optional<T> value() {
         return Optional.ofNullable(decoded);
